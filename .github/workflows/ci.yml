@@ -40,15 +40,18 @@ jobs:
             proj=$(ls -d src/*.Admin.Cli | grep -i "/$p\.")
             node scripts/gen-cli-manifest.mjs "$p" "$proj/Manifest/CommandManifest.g.cs"
           done
+          # WorkBuddy: official spec + annotation overlay (no scraped raw docs).
+          node scripts/apply-workbuddy-annotations.mjs
+          node scripts/gen-cli-manifest.mjs workbuddy src/WorkBuddy.Admin.Cli/Manifest/CommandManifest.g.cs
       - name: Generated files are up to date
         run: |
           if ! git diff --exit-code -- docs src/*/Manifest; then
-            echo "::error::Merged specs or command manifests are stale. Edit docs/<product>/fragments, rerun merge-spec / gen-cli-manifest and commit."
+            echo "::error::Merged specs or command manifests are stale. Edit docs/<product>/fragments (or docs/workbuddy/annotations.yaml), rerun merge-spec / apply-workbuddy-annotations / gen-cli-manifest and commit."
             exit 1
           fi
       - name: Lint specs
         run: |
-          npx --yes @redocly/cli@2.86.0 lint docs/qoder-admin-openapi.yaml docs/trae-admin-openapi.yaml
+          npx --yes @redocly/cli@2.86.0 lint docs/qoder-admin-openapi.yaml docs/trae-admin-openapi.yaml docs/workbuddy-admin-openapi.yaml
 
   build:
     name: Build and test
@@ -64,6 +67,7 @@ jobs:
         run: |
           dotnet run --project src/Qoder.Admin.Cli -c Debug -- --version
           dotnet run --project src/Trae.Admin.Cli -c Debug -- --version
+          dotnet run --project src/WorkBuddy.Admin.Cli -c Debug -- --version
       - run: dotnet test --project tests/AdminCli.Core.Tests -c Release --no-build
 
   aot-smoke:
@@ -71,7 +75,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        product: [qoder, trae]
+        product: [qoder, trae, workbuddy]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 当前状态
 
-`qoder-admin-cli` 已实现（101 个操作 + `cli-schema`），SKILL 在 `skills/qoder-admin-cli/SKILL.md`；`trae-admin-cli` 已实现（32 个命令 + `cli-schema`，两步鉴权与信封校验在 `TraeContext`/`TraeAuthHandler`/`TraeEnvelope`），SKILL 在 `skills/trae-admin-cli/SKILL.md`；`workbuddy-admin-cli` 进行中（需 operationId 标注覆盖层）。解决方案 `ai-coding.slnx`：`src/AdminCli.Core`、`src/AdminCli.Cli.Shared`（共享源码，非项目）、`src/Qoder.Admin.Cli`、`src/Trae.Admin.Cli`、`tests/AdminCli.Core.Tests`、`tests/smoke`。CI/CD：`.github/workflows/ci.yml`（main/PR）与 `release.yml`（从 main 手动触发自动递增补丁号，或推送 `v0.1.x` 标签 → 8 个 RID 的 AOT 制品 + SKILL + `install.sh`/`install.ps1` + `SHA256SUMS` 发到 GitHub Release；新增 CLI 时把产品加入两个 workflow 的 `product` 矩阵）。
+`qoder-admin-cli` 已实现（101 个操作 + `cli-schema`），SKILL 在 `skills/qoder-admin-cli/SKILL.md`；`trae-admin-cli` 已实现（32 个命令 + `cli-schema`，两步鉴权与信封校验在 `TraeContext`/`TraeAuthHandler`/`TraeEnvelope`），SKILL 在 `skills/trae-admin-cli/SKILL.md`；`workbuddy-admin-cli` 已实现（107 个操作 + `cli-schema`，标注覆盖层 `docs/workbuddy/annotations.yaml` + `scripts/apply-workbuddy-annotations.mjs`），SKILL 在 `skills/workbuddy-admin-cli/SKILL.md`。解决方案 `ai-coding.slnx`：`src/AdminCli.Core`、`src/AdminCli.Cli.Shared`（共享源码，非项目）、`src/Qoder.Admin.Cli`、`src/Trae.Admin.Cli`、`src/WorkBuddy.Admin.Cli`、`tests/AdminCli.Core.Tests`、`tests/smoke`。CI/CD：`.github/workflows/ci.yml`（main/PR）与 `release.yml`（从 main 手动触发自动递增补丁号，或推送 `v0.1.x` 标签 → 8 个 RID 的 AOT 制品 + SKILL + `install.sh`/`install.ps1` + `SHA256SUMS` 发到 GitHub Release；新增 CLI 时把产品加入两个 workflow 的 `product` 矩阵）。
 
 ## 常用命令
 
