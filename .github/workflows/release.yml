@@ -125,6 +125,12 @@ jobs:
               if ($LASTEXITCODE -ne 5) { throw "write without --allow-write: expected exit 5, got $LASTEXITCODE" }
               & $bin members list 2>$null
             }
+            "trae" {
+              $env:TRAE_APP_ID = "test"; $env:TRAE_APP_SECRET = "test"; $env:TRAE_BASE_URL = "http://127.0.0.1:9"
+              & $bin users delete --user-ids u_1 2>$null
+              if ($LASTEXITCODE -ne 5) { throw "write without --allow-write: expected exit 5, got $LASTEXITCODE" }
+              & $bin users list 2>$null
+            }
             "workbuddy" {
               $env:WORKBUDDY_API_KEY = "test"; $env:WORKBUDDY_ENTERPRISE_ID = "eid_test"; $env:WORKBUDDY_BASE_URL = "http://127.0.0.1:9"
               & $bin users delete --user-id u_1 2>$null
