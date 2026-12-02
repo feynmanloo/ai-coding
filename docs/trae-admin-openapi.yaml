@@ -73,6 +73,8 @@ paths:
         114 `modify_member_department` 修改成员归属的部门；115 `send_member_invite` 发送成员邀请；116 `modify_department` 修改部门名称或其直属的部门；
         121 `account_type_change` 修改成员账号类型；122 `modify_early_paygo_config` 修改基础池耗尽前允许提前按量配置。
       x-trae-permission: audit:read
+      x-cli-command: audit admin-logs
+      x-cli-access: read
       parameters:
         - name: start_time
           in: query
@@ -163,6 +165,8 @@ paths:
 
         注意事项：时间跨度（`end_time - start_time`）最大为 90 天。
       x-trae-permission: audit
+      x-cli-command: audit openapi-logs
+      x-cli-access: read
       parameters:
         - name: start_time
           in: query
@@ -246,6 +250,7 @@ paths:
         - 最佳实践：剩余有效期小于 30 分钟时即可重新获取；建议在过期前 5 分钟主动刷新。
         - 本接口无需携带访问令牌。凭据错误时返回错误码 `1001`（鉴权失败，或 App Key 不存在）。
       security: []
+      x-cli-command: null
       requestBody:
         required: true
         content:
@@ -292,6 +297,8 @@ paths:
 
         **相关错误码**：30100 父部门不存在；30101 同一父部门下部门名称重复；30102 部门层级深度超过限制；30108 部门管理功能未开启；30109 部门数量超过限制；30110 跨租户操作被禁止。
       x-trae-permission: departments:write
+      x-cli-command: departments create
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -337,6 +344,8 @@ paths:
 
         **相关错误码**：30100 部门不存在；30103 部门下存在子部门，无法删除；30104 部门下存在成员，无法删除；30105 不能对根部门执行该操作；30108 部门管理功能未开启；30110 跨租户操作被禁止。
       x-trae-permission: departments:write
+      x-cli-command: departments delete
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -389,6 +398,8 @@ paths:
 
         **相关错误码**：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
       x-trae-permission: departments:read
+      x-cli-command: departments get
+      x-cli-access: read
       responses:
         "200":
           description: 部门详情。
@@ -433,6 +444,8 @@ paths:
 
         **相关错误码**：30100 部门不存在；30101 同一父部门下部门名称重复；30102 部门层级深度超过限制；30105 不能对根部门执行该操作；30106 不能将部门移动到自身或其子部门下；30107 部门版本冲突；30108 部门管理功能未开启；30110 跨租户操作被禁止。
       x-trae-permission: departments:write
+      x-cli-command: departments update
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -476,6 +489,8 @@ paths:
 
         **相关错误码**：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
       x-trae-permission: departments:read
+      x-cli-command: departments list-children
+      x-cli-access: read
       parameters:
         - name: id
           in: path
@@ -538,6 +553,8 @@ paths:
 
         **相关错误码**（整体或逐项）：30100 父部门不存在；30101 同一父部门下部门名称重复；30102 部门层级深度超过限制；30108 部门管理功能未开启；30109 部门数量超过限制；30110 跨租户操作被禁止。
       x-trae-permission: departments:write
+      x-cli-command: departments batch-create
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -591,6 +608,8 @@ paths:
 
         **相关错误码**：30108 部门管理功能未开启。
       x-trae-permission: departments:read
+      x-cli-command: departments batch-get
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -648,6 +667,8 @@ paths:
 
         **相关错误码**：30108 部门管理功能未开启。
       x-trae-permission: departments:read
+      x-cli-command: departments search
+      x-cli-access: read
       parameters:
         - name: keyword
           in: query
@@ -692,6 +713,8 @@ paths:
         - Usage
       summary: 查询成员的个人用量限额
       x-trae-permission: quota:read
+      x-cli-command: users quota get
+      x-cli-access: read
       description: |
         查询指定成员当前的用量限额，包括 TRAE 内置模型和企业内置模型的成员个人限额配置；
         同时返回企业当前的用量计算模式（`trae_model_quota_type`）、是否启用共享额度池（`pooling_enabled`）与额度配置粒度（`quota_granularity`），
@@ -751,6 +774,8 @@ paths:
         - Usage
       summary: 设置成员的个人用量限额
       x-trae-permission: quota:write
+      x-cli-command: users quota set
+      x-cli-access: write
       description: |
         为指定成员设置个人用量限额，包括 TRAE 内置模型和企业内置模型的限额配置。
 
@@ -836,6 +861,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics:read
+      x-cli-command: stats active-members
+      x-cli-access: read
       parameters:
         - $ref: "#/components/parameters/StatisticsStartDate"
         - $ref: "#/components/parameters/StatisticsEndDate"
@@ -896,6 +923,8 @@ paths:
 
         所需权限：`statistics`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics
+      x-cli-command: stats contribution commits
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -951,6 +980,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics:read
+      x-cli-command: stats ai enterprise
+      x-cli-access: read
       parameters:
         - $ref: "#/components/parameters/StatisticsStartDate"
         - $ref: "#/components/parameters/StatisticsEndDate"
@@ -1066,6 +1097,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。部门相关：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
       x-trae-permission: statistics:read
+      x-cli-command: stats mcp departments
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -1112,6 +1145,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。部门相关：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
       x-trae-permission: statistics:read
+      x-cli-command: stats ai departments
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -1194,6 +1229,8 @@ paths:
         - Usage
       summary: 查询部门在各个模型中的用量
       x-trae-permission: statistics:read
+      x-cli-command: stats models departments
+      x-cli-access: read
       description: |
         查询指定时间范围内，指定部门在各个模型中的 Token 用量和扣费金额（按模型汇总），适用于核算部门成本、分析模型使用结构等场景。
 
@@ -1264,6 +1301,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics:read
+      x-cli-command: stats mcp enterprise
+      x-cli-access: read
       parameters:
         - $ref: "#/components/parameters/StatisticsStartDate"
         - $ref: "#/components/parameters/StatisticsEndDate"
@@ -1315,6 +1354,8 @@ paths:
 
         所需权限：`statistics`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics
+      x-cli-command: stats contribution repos
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -1356,6 +1397,8 @@ paths:
         - Usage
       summary: 按会话 ID 查询用量明细
       x-trae-permission: statistics:read
+      x-cli-command: stats usage session
+      x-cli-access: read
       description: |
         按会话 ID 查询指定会话的用量明细，每条明细附带用量发生时成员的直属部门。
 
@@ -1423,6 +1466,8 @@ paths:
         - Usage
       summary: 按成员查询用量明细
       x-trae-permission: statistics:read
+      x-cli-command: stats usage members
+      x-cli-access: read
       description: |
         按成员返回模型调用的用量明细（分页），每条明细附带用量发生时成员的直属部门。
 
@@ -1510,6 +1555,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。成员相关：30007 用户不存在。
       x-trae-permission: statistics:read
+      x-cli-command: stats mcp members
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -1556,6 +1603,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。成员相关：30007 用户不存在。
       x-trae-permission: statistics:read
+      x-cli-command: stats ai members
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -1639,6 +1688,8 @@ paths:
         - Usage
       summary: 查询成员在各个模型中的用量
       x-trae-permission: statistics:read
+      x-cli-command: stats models members
+      x-cli-access: read
       description: |
         查询指定时间范围内，指定成员在各个模型中的 Token 用量和扣费金额（按模型汇总）。
 
@@ -1705,6 +1756,8 @@ paths:
 
         相关错误码：`30100` 部门不存在；`30108` 部门管理功能未开启。
       x-trae-permission: users:read
+      x-cli-command: users list
+      x-cli-access: read
       parameters:
         - $ref: "#/components/parameters/Page"
         - name: page_size
@@ -1806,6 +1859,8 @@ paths:
         相关错误码：`30007` 用户不存在；`30056` 成员由外部身份源管理；`30100` 部门不存在；
         `30114` 同时传入的 `user_id` 与 `email` 不属于同一成员，或 `email` 已发生变化。
       x-trae-permission: users:write
+      x-cli-command: users update
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -1885,6 +1940,8 @@ paths:
 
         相关错误码：`30007` 用户不存在；`30014` 超级管理员不可移除；`30056` 成员由外部身份源管理。
       x-trae-permission: users:delete
+      x-cli-command: users delete
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -1939,6 +1996,8 @@ paths:
         相关错误码：`30001` 邮箱已存在；`30003` 可用席位不足；`30007` 用户不存在；`30019` 密码格式不合法；
         `30056` 成员由外部身份源管理；`30069` 全端账号配额不足；`30070` Work 专属账号配额不足；`30100` 部门不存在。
       x-trae-permission: users:write
+      x-cli-command: users add
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -2000,6 +2059,8 @@ paths:
 
         说明：原文响应参数表将 `not_found_user_ids`/`not_found_emails` 列在 `items[]` 下，但响应示例中二者位于 `data` 层级；本规范按示例建模于 `data` 层级。
       x-trae-permission: users:read
+      x-cli-command: users batch-get
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -2066,6 +2127,8 @@ paths:
         相关错误码：`30001` 邮箱已存在；`30003` 可用席位不足；`30056` 成员由外部身份源管理；`30069` 全端账号配额不足；
         `30070` Work 专属账号配额不足；`30100` 部门不存在；`30111` 成员当前状态不允许发送邀请。
       x-trae-permission: users:write
+      x-cli-command: users invite
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -2117,6 +2180,8 @@ paths:
         相关错误码：`30007` 用户不存在；`30019` 密码格式不合法；`30056` 成员由外部身份源管理；
         `30114` 同时传入的 `user_id` 与 `email` 不属于同一成员。
       x-trae-permission: users:write
+      x-cli-command: users reset-passwords
+      x-cli-access: write
       requestBody:
         required: true
         content:

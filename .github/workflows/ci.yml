@@ -37,8 +37,9 @@ jobs:
           for p in qoder trae; do
             node scripts/merge-spec.mjs "$p"
             node scripts/check-coverage.mjs "$p"
+            proj=$(ls -d src/*.Admin.Cli | grep -i "/$p\.")
+            node scripts/gen-cli-manifest.mjs "$p" "$proj/Manifest/CommandManifest.g.cs"
           done
-          node scripts/gen-cli-manifest.mjs qoder src/Qoder.Admin.Cli/Manifest/CommandManifest.g.cs
       - name: Generated files are up to date
         run: |
           if ! git diff --exit-code -- docs src/*/Manifest; then
@@ -60,7 +61,9 @@ jobs:
       - run: dotnet build ai-coding.slnx -c Release
       # Debug build verifies the command manifest at startup (registered commands == spec commands).
       - name: Manifest check (Debug startup)
-        run: dotnet run --project src/Qoder.Admin.Cli -c Debug -- --version
+        run: |
+          dotnet run --project src/Qoder.Admin.Cli -c Debug -- --version
+          dotnet run --project src/Trae.Admin.Cli -c Debug -- --version
       - run: dotnet test --project tests/AdminCli.Core.Tests -c Release --no-build
 
   aot-smoke:
@@ -68,7 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        product: [qoder]
+        product: [qoder, trae]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
