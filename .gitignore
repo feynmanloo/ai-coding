@@ -1,0 +1,9 @@
+node_modules/
+bin/
+obj/
+artifacts/
+TestResults/
+.DS_Store
+.vs/
+.idea/
+*.user

@@ -1,0 +1,106 @@
+openapi: 3.0.3
+info:
+  title: Qoder Teams OpenAPI
+  version: 1.0.0
+  description: |
+    由 https://docs.qoder.com/zh/account/teams/openapi.md 及其子页面整理生成（原始 markdown 见 docs/qoder/raw/）。
+    官方未提供 OpenAPI 文件，本规范为人工转换，如与原文冲突以原文为准。
+
+    - 认证：`Authorization: Bearer <api_key>`，Key 与组织绑定，只能访问该组织数据。
+    - 字段命名 lowerCamelCase；时间为 ISO 8601（RFC 3339），部分接口支持 Unix 毫秒。
+    - 列表接口使用游标分页：`maxResults`（默认 20，上限 100）+ `nextToken`；响应 `nextToken` 省略或为空表示无更多数据；不保证返回 totalCount。
+    - 错误：非 2xx，响应体 `{requestId, code, message, details}`，`code` 为字符串；HTTP 状态与 code 组合以实际响应为准。
+servers:
+  - url: https://api.qoder.com
+    description: 生产环境
+security:
+  - bearerAuth: []
+tags: []
+paths: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: 控制台创建的组织 API Key（服务账号短期 Token 同样以 Bearer 方式携带）。
+  parameters:
+    OrganizationId:
+      name: organization_id
+      in: path
+      required: true
+      description: 组织 ID（从 Qoder Web 控制台组织设置或组织 URL 获取），必须是 API Key 所属组织。
+      schema:
+        type: string
+      example: org_xxx
+    MaxResults:
+      name: maxResults
+      in: query
+      required: false
+      description: 每页最大条数，默认 20，上限 100。
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 20
+    NextToken:
+      name: nextToken
+      in: query
+      required: false
+      description: 上一页响应中的下一页游标；首屏不传。
+      schema:
+        type: string
+  schemas:
+    Error:
+      type: object
+      description: 错误响应体。
+      required: [requestId, code, message]
+      properties:
+        requestId:
+          type: string
+          description: 请求追踪 ID，排错时请提供给支持方。
+        code:
+          type: string
+          description: 稳定错误码，供程序分支处理，例如 BadRequest、Unauthorized、Forbidden、NotFound、AlreadyExists、InternalError。
+        message:
+          type: string
+          description: 人类可读说明。
+        details:
+          type: array
+          description: 附加信息；无内容时可省略。
+          items:
+            type: string
+    EmptyObject:
+      type: object
+      description: 空对象 `{}`。
+  responses:
+    BadRequest:
+      description: 参数不合法（BadRequest）。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: 未携带或 API Key 无效（Unauthorized）。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: 无权访问该组织或资源（Forbidden）。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: 资源不存在（NotFound）。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: 资源冲突（AlreadyExists）。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InternalError:
+      description: 服务端错误（InternalError）。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

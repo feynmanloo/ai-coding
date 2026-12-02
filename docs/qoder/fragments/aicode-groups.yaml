@@ -1,0 +1,1821 @@
+paths:
+  # ---------------------------------------------------------------------------
+  # AI 代码指标（ai-code-metrics.md）
+  # ---------------------------------------------------------------------------
+  /v1/organizations/{organization_id}/ai-code/stats/overview:
+    get:
+      operationId: getAiCodeStatsOverview
+      tags: [ AiCodeMetrics ]
+      summary: 获取 AI 代码统计概览
+      description: |
+        获取组织 AI 代码的整体统计数据（提交代码中 AI 贡献的总量和占比）。
+
+        - `start_date` 和 `end_date` 均为必填，且时间范围不超过 90 天。
+        - 本统计 API 中的 `Lite` / `lite` 仅用于查询或表示历史用量，不代表当前可选模型档位。
+        - 400 `BadRequest` 常见原因：`start_date` / `end_date` 缺失、时间范围超过 90 天。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeStartDateRequired'
+        - $ref: '#/components/parameters/AiCodeEndDateRequired'
+        - $ref: '#/components/parameters/AiCodeRepoName'
+        - $ref: '#/components/parameters/AiCodePrimaryBranchOnly'
+        - $ref: '#/components/parameters/AiCodeUserId'
+        - $ref: '#/components/parameters/AiCodeFileExtensions'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiCodeStatsOverview'
+              example:
+                totalLinesChanged: 50000
+                aiLinesChanged: 15000
+                acceptedLinesChanged: 18000
+                committedTotalLinesEdit: 50000
+                committedAiLinesEdit: 15000
+                acceptedLinesEdit: 18000
+                aiShareRate: 30.0
+                agentEditCount: 1200
+                tabCompletionCount: 5600
+                messageCount: 3400
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code overview
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/ai-code/stats/daily-trend:
+    get:
+      operationId: getAiCodeStatsDailyTrend
+      tags: [ AiCodeMetrics ]
+      summary: 获取 AI 代码每日趋势
+      description: |
+        获取 AI 代码的每日趋势数据，包含三组数据：AI 代码占比趋势（`items`）、Agent 代码按语言分布趋势（`extItems`）、Tab 补全接受率趋势（`nextItems`）。
+
+        - `start_date` 和 `end_date` 均为必填，且时间范围不超过 90 天。
+        - 400 `BadRequest` 常见原因：`start_date` / `end_date` 缺失、时间范围超过 90 天。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeStartDateRequired'
+        - $ref: '#/components/parameters/AiCodeEndDateRequired'
+        - $ref: '#/components/parameters/AiCodeRepoName'
+        - $ref: '#/components/parameters/AiCodePrimaryBranchOnly'
+        - $ref: '#/components/parameters/AiCodeUserId'
+        - $ref: '#/components/parameters/AiCodeFileExtensions'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAiCodeStatsDailyTrendResponse'
+              example:
+                items:
+                  - date: '2025-06-01T00:00:00Z'
+                    totalLinesChanged: 2000
+                    aiLinesChanged: 500
+                    otherLinesChanged: 1500
+                    aiLinesAdded: 500
+                    otherLinesAdded: 1500
+                    aiShareRate: 25.0
+                    commitCount: 30
+                extItems:
+                  - date: '2025-06-01T00:00:00Z'
+                    fileExtension: .go
+                    totalLinesChanged: 800
+                    aiLinesChanged: 300
+                    totalLinesAdded: 800
+                    aiLinesAdded: 300
+                nextItems:
+                  - date: '2025-06-01T00:00:00Z'
+                    nextSuggestedCount: 200
+                    nextAcceptedCount: 120
+                    nextAcceptRate: 60.0
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code daily-trend
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/ai-code/stats/member-ranking:
+    get:
+      operationId: getAiCodeMemberRanking
+      tags: [ AiCodeMetrics ]
+      summary: 获取成员 AI 代码排名
+      description: |
+        获取组织成员按 AI 代码贡献量的排名。
+
+        - `start_date` 和 `end_date` 均为必填，且时间范围不超过 90 天。
+        - 额外支持 `limit` 控制返回的最大成员数（默认 10）。
+        - 400 `BadRequest` 常见原因：`start_date` / `end_date` 缺失、时间范围超过 90 天。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeStartDateRequired'
+        - $ref: '#/components/parameters/AiCodeEndDateRequired'
+        - $ref: '#/components/parameters/AiCodeRepoName'
+        - $ref: '#/components/parameters/AiCodePrimaryBranchOnly'
+        - $ref: '#/components/parameters/AiCodeUserId'
+        - $ref: '#/components/parameters/AiCodeFileExtensions'
+        - name: limit
+          in: query
+          required: false
+          description: 返回的最大成员数，默认 10。
+          schema:
+            type: integer
+            format: int32
+            default: 10
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAiCodeMemberRankingResponse'
+              example:
+                items:
+                  - userId: user_abc123
+                    email: zhangsan@example.com
+                    displayName: 张三
+                    totalLinesChanged: 5000
+                    aiLinesChanged: 2000
+                    totalLinesAdded: 5000
+                    aiLinesAdded: 2000
+                    aiShareRate: 40.0
+                    commitCount: 50
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code member-ranking
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/ai-code/repos:
+    get:
+      operationId: listAiCodeRepos
+      tags: [ AiCodeMetrics ]
+      summary: 列出仓库
+      description: |
+        列出组织中有 AI 代码活动的仓库。
+
+        本接口使用页码分页（`page` + `per_page`），响应包含 `totalCount`，不同于通用的游标分页。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeStartDate'
+        - $ref: '#/components/parameters/AiCodeEndDate'
+        - name: query
+          in: query
+          required: false
+          description: 按仓库名称搜索。
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: 页码（从 1 开始），默认 1。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: 每页条数，默认 30，最大 100。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAiCodeReposResponse'
+              example:
+                repos:
+                  - repoName: my-project
+                    commitCount: 120
+                    totalLinesAdded: 8000
+                totalCount: 42
+                page: 1
+                perPage: 30
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code repos
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/ai-code/file-extensions:
+    get:
+      operationId: listAiCodeFileExtensions
+      tags: [ AiCodeMetrics ]
+      summary: 列出文件扩展名
+      description: 列出组织中有 AI 代码活动的文件扩展名统计（按文件类型统计 AI 代码指标）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeStartDate'
+        - $ref: '#/components/parameters/AiCodeEndDate'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAiCodeFileExtensionsResponse'
+              example:
+                fileExtensions:
+                  - extension: .go
+                    changeCount: 500
+                    totalLinesAdded: 12000
+                    aiShareRate: 35.5
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code file-extensions
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/ai-code-tracking/commits/detail:
+    post:
+      operationId: getAiCodeTrackingCommitDetails
+      tags: [ AiCodeMetrics ]
+      summary: 获取提交 AI 归因详情
+      description: |
+        批量获取提交级别的 AI 代码归因详情，包含文件级的行范围注解。
+
+        - `commitHashes` 必填，最多 50 个；响应中的 `data.commits` 保持请求顺序。
+        - 400 `BadRequest` 常见原因：`commitHashes` 为空或超过 50。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetAiCodeTrackingCommitDetailsRequest'
+            example:
+              commitHashes: [ abc123def456, 789ghi012jkl ]
+              branch: main
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAiCodeTrackingCommitDetailsResponse'
+              example:
+                success: true
+                data:
+                  commits:
+                    - commitHash: abc123def456
+                      rebaseType: amend
+                      originalCommitIds: [ old123abc456 ]
+                      rangeAnnotations:
+                        - filePath: src/main.go
+                          groups:
+                            - conversationId: session-001
+                              source: AGENT
+                              productType: ide
+                              type: added
+                              ranges:
+                                - { start: 47, end: 48 }
+                                - { start: 55, end: 60 }
+                    - commitHash: 789ghi012jkl
+                      rebaseType: normal
+                      rangeAnnotations: []
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code commits detail
+      x-cli-access: read
+
+  # ---------------------------------------------------------------------------
+  # AI 代码追踪（偏移量分页 page + pageSize）
+  # ---------------------------------------------------------------------------
+  /v1/organizations/{organization_id}/ai-code-tracking/commits:
+    get:
+      operationId: listAiCodeTrackingCommits
+      tags: [ AiCodeMetrics ]
+      summary: 列出 Commit 明细
+      description: |
+        逐条列出提交级 AI 代码统计数据，按提交时间倒序排列。每条记录包含「产品 x 场景」的交叉拆解（12 对 `linesAdded / linesDeleted` 列）。
+
+        - 使用**偏移量分页**（`page` + `pageSize`），响应包含 `totalItems` / `totalPages`。
+        - `userId` 和 `userEmail` 同时提供时，`userId` 优先。
+        - 需组织已开通 **AI 代码数据分析** 能力，否则可能返回 403。
+        - 400 `BadRequest` 常见原因：`organization_id` / `userId` 不是合法 UUID。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeTrackingStartDate'
+        - $ref: '#/components/parameters/AiCodeTrackingEndDate'
+        - $ref: '#/components/parameters/AiCodeTrackingUserId'
+        - $ref: '#/components/parameters/AiCodeTrackingUserEmail'
+        - $ref: '#/components/parameters/AiCodeTrackingPage'
+        - $ref: '#/components/parameters/AiCodeTrackingPageSize'
+        - $ref: '#/components/parameters/AiCodeTrackingRepoName'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAiCodeTrackingCommitsResponse'
+              example:
+                success: true
+                data:
+                  items:
+                    - commitHash: a1b2c3d4e5f6
+                      userId: 550e8400-e29b-41d4-a716-446655440000
+                      userEmail: zhangsan@example.com
+                      repoName: my-project
+                      branchName: main
+                      isPrimaryBranch: true
+                      rebaseType: amend
+                      originalCommitIds: [ old1a2b3c4d5e6 ]
+                      totalLinesAdded: 120
+                      totalLinesDeleted: 30
+                      ideNextLinesAdded: 40
+                      ideNextLinesDeleted: 10
+                      pluginNextLinesAdded: 0
+                      pluginNextLinesDeleted: 0
+                      ideAgentLinesAdded: 50
+                      ideAgentLinesDeleted: 15
+                      pluginAgentLinesAdded: 0
+                      pluginAgentLinesDeleted: 0
+                      cliAgentLinesAdded: 0
+                      cliAgentLinesDeleted: 0
+                      ideQuestLinesAdded: 10
+                      ideQuestLinesDeleted: 0
+                      ideInlineChatLinesAdded: 5
+                      ideInlineChatLinesDeleted: 2
+                      jbInlineChatLinesAdded: 0
+                      jbInlineChatLinesDeleted: 0
+                      nonAiLinesAdded: 15
+                      nonAiLinesDeleted: 3
+                      message: 'feat: add user login'
+                      commitTs: '2025-06-15T10:30:00Z'
+                      createdAt: '2025-06-15T10:35:00Z'
+                  pagination:
+                    currentPage: 1
+                    pageSize: 100
+                    totalItems: 256
+                    totalPages: 3
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code commits list
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/ai-code-tracking/commits/export:
+    get:
+      operationId: exportAiCodeTrackingCommits
+      tags: [ AiCodeMetrics ]
+      summary: 导出 Commit CSV
+      description: |
+        以流式 CSV 格式导出 commit 数据。导出过程由服务端自动完成分页聚合，**调用方无需自行翻页**（因此不接受 `page` / `pageSize`）。
+
+        - `userId` 和 `userEmail` 同时提供时，`userId` 优先。
+        - 需组织已开通 **AI 代码数据分析** 能力，否则可能返回 403。
+        - 400 `BadRequest` 常见原因：`organization_id` / `userId` 不是合法 UUID。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeTrackingStartDate'
+        - $ref: '#/components/parameters/AiCodeTrackingEndDate'
+        - $ref: '#/components/parameters/AiCodeTrackingUserId'
+        - $ref: '#/components/parameters/AiCodeTrackingUserEmail'
+        - $ref: '#/components/parameters/AiCodeTrackingRepoName'
+      responses:
+        '200':
+          description: |
+            CSV 文件（`Content-Type: text/csv; charset=utf-8`）。列头如下（注意 CSV 保留 `userName`，JSON 响应中已移除）：
+
+            ```
+            commitHash,userId,userEmail,userName,repoName,branchName,isPrimaryBranch,rebaseType,originalCommitIds,
+            totalLinesAdded,totalLinesDeleted,
+            ideNextLinesAdded,ideNextLinesDeleted,pluginNextLinesAdded,pluginNextLinesDeleted,
+            ideAgentLinesAdded,ideAgentLinesDeleted,pluginAgentLinesAdded,pluginAgentLinesDeleted,
+            cliAgentLinesAdded,cliAgentLinesDeleted,ideQuestLinesAdded,ideQuestLinesDeleted,
+            ideInlineChatLinesAdded,ideInlineChatLinesDeleted,jbInlineChatLinesAdded,jbInlineChatLinesDeleted,
+            nonAiLinesAdded,nonAiLinesDeleted,message,commitTs,createdAt
+            ```
+
+            `originalCommitIds` 列可能包含多个 commit hash，以英文逗号拼接；不可追溯时该列为空。
+          headers:
+            Content-Disposition:
+              description: 附件下载文件名。
+              schema:
+                type: string
+              example: attachment; filename="ai-code-commits.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code commits export
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/ai-code-tracking/changes:
+    get:
+      operationId: listAiCodeTrackingChanges
+      tags: [ AiCodeMetrics ]
+      summary: 列出 Change 明细
+      description: |
+        逐条列出 IDE 内 AI 代码编辑事件（仅 `action=suggested` 的记录），按事件时间倒序排列。
+
+        - Change 是尚未 git commit 的 IDE 内事件，因此**不支持** `repoName` 过滤，也不具有 `repoName` / `branchName` 维度。
+        - 使用**偏移量分页**（`page` + `pageSize`），响应包含 `totalItems` / `totalPages`。
+        - `userId` 和 `userEmail` 同时提供时，`userId` 优先。
+        - 需组织已开通 **AI 代码数据分析** 能力，否则可能返回 403。
+        - 400 `BadRequest` 常见原因：`organization_id` / `userId` 不是合法 UUID。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeTrackingStartDate'
+        - $ref: '#/components/parameters/AiCodeTrackingEndDate'
+        - $ref: '#/components/parameters/AiCodeTrackingUserId'
+        - $ref: '#/components/parameters/AiCodeTrackingUserEmail'
+        - $ref: '#/components/parameters/AiCodeTrackingPage'
+        - $ref: '#/components/parameters/AiCodeTrackingPageSize'
+        - $ref: '#/components/parameters/AiCodeTrackingSource'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAiCodeTrackingChangesResponse'
+              example:
+                success: true
+                data:
+                  items:
+                    - changeId: chg_abc123
+                      userId: 550e8400-e29b-41d4-a716-446655440000
+                      userEmail: zhangsan@example.com
+                      source: AGENT
+                      model: efficient
+                      totalLinesAdded: 45
+                      totalLinesDeleted: 12
+                      metadata:
+                        - fileName: main.go
+                          fileExtension: .go
+                          linesAdded: 30
+                          linesDeleted: 8
+                        - fileName: utils.go
+                          fileExtension: .go
+                          linesAdded: 15
+                          linesDeleted: 4
+                      createdAt: '2025-06-15T10:28:00Z'
+                  pagination:
+                    currentPage: 1
+                    pageSize: 100
+                    totalItems: 1024
+                    totalPages: 11
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code changes list
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/ai-code-tracking/changes/export:
+    get:
+      operationId: exportAiCodeTrackingChanges
+      tags: [ AiCodeMetrics ]
+      summary: 导出 Change CSV
+      description: |
+        以流式 CSV 格式导出 change 数据。导出过程由服务端自动完成分页聚合，**调用方无需自行翻页**（因此不接受 `page` / `pageSize`）。
+
+        - CSV 导出为扁平格式，不包含 `metadata`（文件级明细）。
+        - `userId` 和 `userEmail` 同时提供时，`userId` 优先。
+        - 需组织已开通 **AI 代码数据分析** 能力，否则可能返回 403。
+        - 400 `BadRequest` 常见原因：`organization_id` / `userId` 不是合法 UUID。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/AiCodeTrackingStartDate'
+        - $ref: '#/components/parameters/AiCodeTrackingEndDate'
+        - $ref: '#/components/parameters/AiCodeTrackingUserId'
+        - $ref: '#/components/parameters/AiCodeTrackingUserEmail'
+        - $ref: '#/components/parameters/AiCodeTrackingSource'
+      responses:
+        '200':
+          description: |
+            CSV 文件（`Content-Type: text/csv; charset=utf-8`）。列头如下：
+
+            ```
+            changeId,userId,userEmail,source,model,totalLinesAdded,totalLinesDeleted,createdAt
+            ```
+          headers:
+            Content-Disposition:
+              description: 附件下载文件名。
+              schema:
+                type: string
+              example: attachment; filename="ai-code-changes.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: ai-code changes export
+      x-cli-access: read
+
+  # ---------------------------------------------------------------------------
+  # 群组（groups.md）
+  # ---------------------------------------------------------------------------
+  /v1/organizations/{organization_id}/groups:
+    get:
+      operationId: listGroups
+      tags: [ Groups ]
+      summary: 列出群组
+      description: |
+        列出组织群组（用户组）。适用版本：Enterprise，组织需已开通群组能力（否则返回 403 `OrganizationPlanCapabilityForbidden`）。
+
+        请以 `source` 判断群组是否可写：`manual` 表示由 Qoder 手动管理；其他来源（如 `scim`）在 OpenAPI 中只读，并返回 `isManaged: true`。
+
+        最后一页会省略 `nextToken`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: source
+          in: query
+          required: false
+          description: 精确匹配来源，例如 `manual` 或 `scim`。
+          schema:
+            type: string
+        - name: externalId
+          in: query
+          required: false
+          description: 精确匹配外部群组 ID。
+          schema:
+            type: string
+        - name: syncType
+          in: query
+          required: false
+          description: 精确匹配同步类型。
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: false
+          description: 仅返回包含该用户 UUID 的群组。
+          schema:
+            type: string
+        - name: keyword
+          in: query
+          required: false
+          description: 在群组名称或描述中进行不区分大小写的匹配。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListGroupsResponse'
+              example:
+                groups:
+                  - id: 1c8f3ee2-b970-4b61-93f9-f8be080ae945
+                    organizationId: org_xxx
+                    displayName: Platform Team
+                    description: Platform maintainers
+                    source: manual
+                    isManaged: false
+                    creatorId: 550e8400-e29b-41d4-a716-446655440000
+                    createdAt: '2026-08-01T08:00:00Z'
+                    updatedAt: '2026-08-01T08:00:00Z'
+                    memberCount: 2
+                maxResults: 20
+                nextToken: cursor_from_response
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: groups list
+      x-cli-access: read
+    post:
+      operationId: createGroup
+      tags: [ Groups ]
+      summary: 创建群组
+      description: |
+        创建手动管理的群组。
+
+        - `displayName` 会去除首尾空格，且不能为空。群组名不得与已有的有效手动群组冲突（否则 409 `AlreadyExists`）。
+        - 省略 `userIds` 或传空数组可创建无成员群组；重复用户 ID 会自动去重。
+        - 如任一 ID 无效或不是当前组织成员，请求会失败且不会创建群组。
+        - `userIds` 使用用户 ID（成员 API 返回的 `userId`），而不是组织成员 ID。
+        - 适用版本：Enterprise；未开通群组能力返回 403 `OrganizationPlanCapabilityForbidden`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGroupRequest'
+            example:
+              displayName: Platform Team
+              description: Platform maintainers
+              userIds:
+                - 550e8400-e29b-41d4-a716-446655440000
+                - 550e8400-e29b-41d4-a716-446655440001
+      responses:
+        '201':
+          description: 创建成功，返回创建后的群组。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: groups create
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/groups/{group_id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - name: group_id
+        in: path
+        required: true
+        description: 群组 ID。
+        schema:
+          type: string
+    get:
+      operationId: getGroup
+      tags: [ Groups ]
+      summary: 获取群组
+      description: 获取指定群组。适用版本：Enterprise；未开通群组能力返回 403 `OrganizationPlanCapabilityForbidden`。
+      responses:
+        '200':
+          description: 成功，返回对应的群组。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: groups get
+      x-cli-access: read
+    put:
+      operationId: updateGroup
+      tags: [ Groups ]
+      summary: 更新群组
+      description: |
+        仅手动管理的群组可更新（同步或外部托管群组返回 400 `OrganizationGroupSCIMReadOnly`）。
+
+        - 未传字段保持不变；传入空的 `description` 可清空描述。
+        - `displayName` 去除首尾空格后不能为空；与已有的有效手动群组同名时可能返回 409 `AlreadyExists`。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGroupRequest'
+            example:
+              displayName: Platform Engineering
+              description: ''
+      responses:
+        '200':
+          description: 成功，返回更新后的群组。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: groups update
+      x-cli-access: write
+    delete:
+      operationId: deleteGroup
+      tags: [ Groups ]
+      summary: 删除群组
+      description: |
+        仅手动管理的群组可删除（同步或外部托管群组返回 400 `OrganizationGroupSCIMReadOnly`）。
+
+        删除群组会删除其成员关系以及绑定到该群组的访问策略，但不会删除组织成员，也不会改变成员的计费组、个人用量上限或历史用量。
+      responses:
+        '200':
+          description: 删除成功，返回空对象。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyObject'
+              example: {}
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: groups delete
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/groups/{group_id}/members:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - name: group_id
+        in: path
+        required: true
+        description: 群组 ID。
+        schema:
+          type: string
+    get:
+      operationId: listGroupMembers
+      tags: [ Groups ]
+      summary: 列出群组成员
+      description: |
+        列出群组成员。群组成员对象不会返回成员角色或计费组，如需这些字段请使用成员 API。
+
+        最后一页会省略 `nextToken`。
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          description: 在成员名称或邮箱中进行不区分大小写的匹配。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListGroupMembersResponse'
+              example:
+                members:
+                  - id: member_abc123
+                    userId: 550e8400-e29b-41d4-a716-446655440000
+                    name: Alice
+                    email: alice@example.com
+                    status: ENABLED
+                    joinedAt: '2026-06-01T08:00:00Z'
+                    usageLimit:
+                      quotaKey: big_model_credits
+                      limitValue: 5000
+                      usedValue: 1250
+                      resetCycle: monthly
+                      isActive: true
+                maxResults: 20
+                nextToken: cursor_from_response
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: groups members list
+      x-cli-access: read
+    post:
+      operationId: addGroupMembers
+      tags: [ Groups ]
+      summary: 添加群组成员
+      description: |
+        向手动管理的群组添加一个或多个组织用户。已有成员关系不会重复创建。
+
+        - `userIds` 必填，单次包含 1–100 个非空用户 ID（用户 ID，而非组织成员 ID）。重复或已加入的用户 ID 不会产生重复成员关系。
+        - 系统会在变更成员关系前校验整批 ID；如任一 ID 格式错误或不是当前组织成员，请求返回 `400 BadRequest`，且不会添加任何成员关系。
+        - 同步或外部托管群组返回 400 `OrganizationGroupSCIMReadOnly`。
+        - `200 OK` 响应最多包含当前群组的前 20 名成员，且不包含分页字段；如需完整列表，请调用列出群组成员接口。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddGroupMembersRequest'
+            example:
+              userIds:
+                - 550e8400-e29b-41d4-a716-446655440000
+                - 550e8400-e29b-41d4-a716-446655440001
+      responses:
+        '200':
+          description: 成功，返回当前群组的前 20 名成员（无分页字段）。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddGroupMembersResponse'
+              example:
+                members:
+                  - id: member_abc123
+                    userId: 550e8400-e29b-41d4-a716-446655440000
+                    name: Alice
+                    email: alice@example.com
+                    status: ENABLED
+                    joinedAt: '2026-06-01T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: groups members add
+      x-cli-access: write
+    delete:
+      operationId: removeGroupMembers
+      tags: [ Groups ]
+      summary: 移除群组成员
+      description: |
+        从手动管理的群组中删除一个或多个成员关系，不会将用户从组织中删除。
+
+        - `userIds` 必填，单次包含 1–100 个非空用户 ID。
+        - 该接口在 `DELETE` 请求中携带 JSON 请求体，请确保 HTTP 客户端和代理不会丢弃请求体。
+        - 如任一 ID 格式错误，请求返回 `400 BadRequest`，且不会移除任何成员关系。格式有效但不是组织成员或不在该群组中的用户 ID 不会产生影响；同一请求中其他匹配的成员关系仍会被移除。
+        - 同步或外部托管群组返回 400 `OrganizationGroupSCIMReadOnly`。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoveGroupMembersRequest'
+            example:
+              userIds:
+                - 550e8400-e29b-41d4-a716-446655440001
+      responses:
+        '200':
+          description: 成功，返回空对象。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyObject'
+              example: {}
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: groups members remove
+      x-cli-access: write
+
+components:
+  parameters:
+    # ---- AI 代码指标通用查询参数（snake_case） ----
+    AiCodeStartDateRequired:
+      name: start_date
+      in: query
+      required: true
+      description: 开始时间，支持 RFC 3339 格式或 Unix 毫秒时间戳。与 `end_date` 的时间范围不超过 90 天。
+      schema:
+        type: string
+      example: '2025-06-01T00:00:00Z'
+    AiCodeEndDateRequired:
+      name: end_date
+      in: query
+      required: true
+      description: 结束时间，支持 RFC 3339 格式或 Unix 毫秒时间戳。与 `start_date` 的时间范围不超过 90 天。
+      schema:
+        type: string
+      example: '2025-06-30T23:59:59Z'
+    AiCodeStartDate:
+      name: start_date
+      in: query
+      required: false
+      description: 开始时间，支持 RFC 3339 格式或 Unix 毫秒时间戳。
+      schema:
+        type: string
+    AiCodeEndDate:
+      name: end_date
+      in: query
+      required: false
+      description: 结束时间，支持 RFC 3339 格式或 Unix 毫秒时间戳。
+      schema:
+        type: string
+    AiCodeRepoName:
+      name: repo_name
+      in: query
+      required: false
+      description: 按仓库名称过滤。
+      schema:
+        type: string
+    AiCodePrimaryBranchOnly:
+      name: primary_branch_only
+      in: query
+      required: false
+      description: 设为 `true` 仅统计主分支。
+      schema:
+        type: string
+      example: 'true'
+    AiCodeUserId:
+      name: user_id
+      in: query
+      required: false
+      description: 按用户 ID 过滤。
+      schema:
+        type: string
+    AiCodeFileExtensions:
+      name: file_extensions
+      in: query
+      required: false
+      description: 按文件扩展名过滤，逗号分隔（如 `.go,.ts`）。
+      schema:
+        type: string
+      example: .go,.ts
+    # ---- AI 代码追踪通用查询参数（lowerCamelCase） ----
+    AiCodeTrackingStartDate:
+      name: startDate
+      in: query
+      required: false
+      description: 开始时间，支持 RFC 3339 格式或 Unix 毫秒时间戳。未传时由服务端按产品策略约束可查范围（例如最长约 90 天），以实际行为为准。
+      schema:
+        type: string
+    AiCodeTrackingEndDate:
+      name: endDate
+      in: query
+      required: false
+      description: 结束时间，支持 RFC 3339 格式或 Unix 毫秒时间戳；默认当前时间。
+      schema:
+        type: string
+    AiCodeTrackingUserId:
+      name: userId
+      in: query
+      required: false
+      description: 按用户 UUID 过滤；与 `userEmail` 同时提供时 `userId` 优先。
+      schema:
+        type: string
+    AiCodeTrackingUserEmail:
+      name: userEmail
+      in: query
+      required: false
+      description: 按用户邮箱过滤（服务端会解析为对应的用户标识）。
+      schema:
+        type: string
+    AiCodeTrackingPage:
+      name: page
+      in: query
+      required: false
+      description: 页码（从 1 开始），默认 1。
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        default: 1
+    AiCodeTrackingPageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: 每页条数，默认 100，最大 200。
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 100
+    AiCodeTrackingRepoName:
+      name: repoName
+      in: query
+      required: false
+      description: 按仓库名称过滤。
+      schema:
+        type: string
+    AiCodeTrackingSource:
+      name: source
+      in: query
+      required: false
+      description: 按使用场景过滤。
+      schema:
+        $ref: '#/components/schemas/AiCodeSource'
+
+  schemas:
+    # ======================= AI 代码指标 =======================
+    AiCodeSource:
+      type: string
+      description: AI 使用场景（大写）。
+      enum: [ AGENT, NEXT, QUEST, INLINECHAT ]
+
+    AiCodeStatsOverview:
+      type: object
+      description: AI 代码统计概览。
+      properties:
+        totalLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码总编辑行数（新增 + 删除）。
+        aiLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码中 AI 编辑行数（新增 + 删除）。
+        acceptedLinesChanged:
+          type: integer
+          format: int64
+          description: 已接受的 AI 编辑行数（新增 + 删除）。
+        committedTotalLinesEdit:
+          type: integer
+          format: int64
+          deprecated: true
+          description: Deprecated，计划在 2027 年 1 月 31 日后移除；值与 `totalLinesChanged` 相同。
+        committedAiLinesEdit:
+          type: integer
+          format: int64
+          deprecated: true
+          description: Deprecated，计划在 2027 年 1 月 31 日后移除；值与 `aiLinesChanged` 相同。
+        acceptedLinesEdit:
+          type: integer
+          format: int64
+          deprecated: true
+          description: Deprecated，计划在 2027 年 1 月 31 日后移除；值与 `acceptedLinesChanged` 相同。
+        aiShareRate:
+          type: number
+          format: double
+          description: AI 代码占比，`aiLinesChanged / totalLinesChanged`（百分比）。
+        agentEditCount:
+          type: integer
+          format: int64
+          description: Agent 编辑次数。
+        tabCompletionCount:
+          type: integer
+          format: int64
+          description: Tab 补全次数。
+        messageCount:
+          type: integer
+          format: int64
+          description: 对话消息数。
+
+    GetAiCodeStatsDailyTrendResponse:
+      type: object
+      description: AI 代码每日趋势。
+      properties:
+        items:
+          type: array
+          description: AI 代码占比趋势（Chart 1）。
+          items:
+            $ref: '#/components/schemas/AiCodeDailyTrendItem'
+        extItems:
+          type: array
+          description: Agent 代码按语言分布趋势（Chart 2）。
+          items:
+            $ref: '#/components/schemas/AiCodeDailyTrendExtItem'
+        nextItems:
+          type: array
+          description: Tab 补全接受率趋势（Chart 3）。
+          items:
+            $ref: '#/components/schemas/AiCodeDailyTrendNextItem'
+
+    AiCodeDailyTrendItem:
+      type: object
+      description: 单日 AI 代码占比数据。
+      properties:
+        date:
+          type: string
+          format: date-time
+          description: 日期（ISO 8601）。
+        totalLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码总编辑行数（新增 + 删除）。
+        aiLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码中 AI 编辑行数（新增 + 删除）。
+        otherLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码中非 AI 编辑行数（新增 + 删除，按行截断不低于 0）。
+        aiLinesAdded:
+          type: integer
+          format: int64
+          deprecated: true
+          description: Deprecated，计划在 2027 年 1 月 31 日后移除；值与 `aiLinesChanged` 相同。
+        otherLinesAdded:
+          type: integer
+          format: int64
+          description: 非 AI 新增行数。
+        aiShareRate:
+          type: number
+          format: double
+          description: AI 代码占比，`aiLinesChanged / totalLinesChanged`（百分比）。
+        commitCount:
+          type: integer
+          format: int64
+          description: 提交次数。
+
+    AiCodeDailyTrendExtItem:
+      type: object
+      description: 单日按文件扩展名（语言）的 Agent 代码数据。
+      properties:
+        date:
+          type: string
+          format: date-time
+          description: 日期（ISO 8601）。
+        fileExtension:
+          type: string
+          description: 文件扩展名。
+        totalLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码总编辑行数（新增 + 删除）。
+        aiLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码中 AI 编辑行数（新增 + 删除）。
+        totalLinesAdded:
+          type: integer
+          format: int64
+          description: 总新增行数。
+        aiLinesAdded:
+          type: integer
+          format: int64
+          deprecated: true
+          description: Deprecated，计划在 2027 年 1 月 31 日后移除；值与 `aiLinesChanged` 相同。
+
+    AiCodeDailyTrendNextItem:
+      type: object
+      description: 单日 Tab 补全接受率数据。
+      properties:
+        date:
+          type: string
+          format: date-time
+          description: 日期（ISO 8601）。
+        nextSuggestedCount:
+          type: integer
+          format: int64
+          description: 建议次数。
+        nextAcceptedCount:
+          type: integer
+          format: int64
+          description: 接受次数。
+        nextAcceptRate:
+          type: number
+          format: double
+          description: 接受率（百分比）。
+
+    GetAiCodeMemberRankingResponse:
+      type: object
+      description: 成员 AI 代码排名。
+      properties:
+        items:
+          type: array
+          description: 成员排名列表。
+          items:
+            $ref: '#/components/schemas/AiCodeMemberRankingItem'
+
+    AiCodeMemberRankingItem:
+      type: object
+      description: 成员 AI 代码贡献统计。
+      properties:
+        userId:
+          type: string
+          description: 用户 ID。
+        email:
+          type: string
+          description: 成员邮箱（可能为空）。
+        displayName:
+          type: string
+          description: 成员显示名（可能为空）。
+        totalLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码总编辑行数（新增 + 删除）。
+        aiLinesChanged:
+          type: integer
+          format: int64
+          description: 已提交代码中 AI 编辑行数（新增 + 删除）。
+        totalLinesAdded:
+          type: integer
+          format: int64
+          description: 总新增行数。
+        aiLinesAdded:
+          type: integer
+          format: int64
+          deprecated: true
+          description: Deprecated，计划在 2027 年 1 月 31 日后移除；值与 `aiLinesChanged` 相同。
+        aiShareRate:
+          type: number
+          format: double
+          description: AI 代码占比，`aiLinesChanged / totalLinesChanged`（百分比）。
+        commitCount:
+          type: integer
+          format: int64
+          description: 提交次数。
+
+    ListAiCodeReposResponse:
+      type: object
+      description: 仓库列表（页码分页）。
+      properties:
+        repos:
+          type: array
+          description: 仓库列表。
+          items:
+            $ref: '#/components/schemas/AiCodeRepo'
+        totalCount:
+          type: integer
+          format: int32
+          description: 总仓库数。
+        page:
+          type: integer
+          format: int32
+          description: 当前页码。
+        perPage:
+          type: integer
+          format: int32
+          description: 每页条数。
+
+    AiCodeRepo:
+      type: object
+      description: 有 AI 代码活动的仓库。
+      properties:
+        repoName:
+          type: string
+          description: 仓库名称。
+        commitCount:
+          type: integer
+          format: int64
+          description: 提交次数。
+        totalLinesAdded:
+          type: integer
+          format: int64
+          description: 总新增行数。
+
+    ListAiCodeFileExtensionsResponse:
+      type: object
+      description: 文件扩展名统计列表。
+      properties:
+        fileExtensions:
+          type: array
+          description: 文件扩展名列表。
+          items:
+            $ref: '#/components/schemas/AiCodeFileExtensionStat'
+
+    AiCodeFileExtensionStat:
+      type: object
+      description: 单个文件扩展名的 AI 代码统计。
+      properties:
+        extension:
+          type: string
+          description: 文件扩展名。
+        changeCount:
+          type: integer
+          format: int64
+          description: 变更次数。
+        totalLinesAdded:
+          type: integer
+          format: int64
+          description: 总新增行数。
+        aiShareRate:
+          type: number
+          format: double
+          description: AI 代码占比（百分比）。
+
+    GetAiCodeTrackingCommitDetailsRequest:
+      type: object
+      required: [ commitHashes ]
+      properties:
+        commitHashes:
+          type: array
+          description: 提交哈希列表，最多 50 个。
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+        branch:
+          type: string
+          description: 分支名称（用于限定查询范围）。
+
+    GetAiCodeTrackingCommitDetailsResponse:
+      type: object
+      description: 提交 AI 归因详情响应。
+      properties:
+        success:
+          type: boolean
+          description: 请求是否成功。
+        data:
+          $ref: '#/components/schemas/AiCodeCommitDetailList'
+
+    AiCodeCommitDetailList:
+      type: object
+      properties:
+        commits:
+          type: array
+          description: 提交详情列表（保持请求顺序）。
+          items:
+            $ref: '#/components/schemas/AiCodeCommitDetail'
+
+    AiCodeCommitDetail:
+      type: object
+      description: 单个提交的 AI 代码归因详情。
+      properties:
+        commitHash:
+          type: string
+          description: 提交哈希。
+        rebaseType:
+          type: string
+          description: Commit 的产生方式：`amend`、`squash`、`fixup`、`pick`、`normal`、`cherry-pick` 或 `""`（空字符串）。
+        originalCommitIds:
+          type: array
+          description: 被本次提交替换的原始 commit hash 列表；原始 commit 不可追溯时不返回该字段。
+          items:
+            type: string
+        rangeAnnotations:
+          type: array
+          description: 文件级 AI 归因注解。
+          items:
+            $ref: '#/components/schemas/AiCodeRangeAnnotation'
+
+    AiCodeRangeAnnotation:
+      type: object
+      description: 文件级 AI 归因注解。
+      properties:
+        filePath:
+          type: string
+          description: 文件路径。
+        groups:
+          type: array
+          description: AI 会话贡献分组。
+          items:
+            $ref: '#/components/schemas/AiCodeRangeAnnotationGroup'
+
+    AiCodeRangeAnnotationGroup:
+      type: object
+      description: AI 会话贡献分组。
+      properties:
+        conversationId:
+          type: string
+          description: AI 会话 ID。
+        source:
+          $ref: '#/components/schemas/AiCodeSource'
+        productType:
+          type: string
+          description: 产品类型（小写，如 `ide`）。
+        type:
+          type: string
+          description: 类型：`added`（新增）、`deleted`（删除）。
+          enum: [ added, deleted ]
+        ranges:
+          type: array
+          description: 行范围列表。
+          items:
+            $ref: '#/components/schemas/AiCodeLineRange'
+
+    AiCodeLineRange:
+      type: object
+      description: 行范围。
+      properties:
+        start:
+          type: integer
+          format: int32
+          description: 起始行号。
+        end:
+          type: integer
+          format: int32
+          description: 结束行号。
+
+    # ======================= AI 代码追踪 =======================
+    AiCodeTrackingPagination:
+      type: object
+      description: 偏移量分页信息。
+      properties:
+        currentPage:
+          type: integer
+          format: int32
+          description: 当前页码。
+        pageSize:
+          type: integer
+          format: int32
+          description: 每页条数。
+        totalItems:
+          type: integer
+          format: int64
+          description: 总记录数。
+        totalPages:
+          type: integer
+          format: int32
+          description: 总页数。
+
+    ListAiCodeTrackingCommitsResponse:
+      type: object
+      description: Commit 明细列表响应。
+      properties:
+        success:
+          type: boolean
+          description: '`true` 表示请求成功。'
+        data:
+          $ref: '#/components/schemas/AiCodeTrackingCommitList'
+
+    AiCodeTrackingCommitList:
+      type: object
+      properties:
+        items:
+          type: array
+          description: Commit 明细列表。
+          items:
+            $ref: '#/components/schemas/AiCodeTrackingCommit'
+        pagination:
+          $ref: '#/components/schemas/AiCodeTrackingPagination'
+
+    AiCodeTrackingCommit:
+      type: object
+      description: 提交级 AI 代码统计（含「产品 x 场景」交叉拆解）。
+      properties:
+        commitHash:
+          type: string
+          description: Git commit SHA。
+        userId:
+          type: string
+          description: 用户 UUID。
+        userEmail:
+          type: string
+          description: 用户邮箱（可能为空）。
+        repoName:
+          type: string
+          description: 仓库名称。
+        branchName:
+          type: string
+          description: 分支名称。
+        isPrimaryBranch:
+          type: boolean
+          description: 是否为主分支。
+        rebaseType:
+          type: string
+          description: Commit 的产生方式：`amend`、`squash`、`fixup`、`pick`、`normal`、`cherry-pick` 或 `""`（空字符串）。
+        originalCommitIds:
+          type: array
+          description: 被本次提交替换的原始 commit hash 列表，用于调用方关联去重；原始 commit 不可追溯时不返回该字段。
+          items:
+            type: string
+        totalLinesAdded:
+          type: integer
+          format: int64
+          description: 总新增行数。
+        totalLinesDeleted:
+          type: integer
+          format: int64
+          description: 总删除行数。
+        ideNextLinesAdded:
+          type: integer
+          format: int64
+          description: IDE Tab 补全新增行数。
+        ideNextLinesDeleted:
+          type: integer
+          format: int64
+          description: IDE Tab 补全删除行数。
+        pluginNextLinesAdded:
+          type: integer
+          format: int64
+          description: JetBrains 插件 Tab 补全新增行数。
+        pluginNextLinesDeleted:
+          type: integer
+          format: int64
+          description: JetBrains 插件 Tab 补全删除行数。
+        ideAgentLinesAdded:
+          type: integer
+          format: int64
+          description: IDE Agent 新增行数。
+        ideAgentLinesDeleted:
+          type: integer
+          format: int64
+          description: IDE Agent 删除行数。
+        pluginAgentLinesAdded:
+          type: integer
+          format: int64
+          description: JetBrains 插件 Agent 新增行数。
+        pluginAgentLinesDeleted:
+          type: integer
+          format: int64
+          description: JetBrains 插件 Agent 删除行数。
+        cliAgentLinesAdded:
+          type: integer
+          format: int64
+          description: CLI Agent 新增行数。
+        cliAgentLinesDeleted:
+          type: integer
+          format: int64
+          description: CLI Agent 删除行数。
+        ideQuestLinesAdded:
+          type: integer
+          format: int64
+          description: IDE Quest 新增行数。
+        ideQuestLinesDeleted:
+          type: integer
+          format: int64
+          description: IDE Quest 删除行数。
+        ideInlineChatLinesAdded:
+          type: integer
+          format: int64
+          description: IDE Inline Chat 新增行数。
+        ideInlineChatLinesDeleted:
+          type: integer
+          format: int64
+          description: IDE Inline Chat 删除行数。
+        jbInlineChatLinesAdded:
+          type: integer
+          format: int64
+          description: JetBrains Inline Chat 新增行数。
+        jbInlineChatLinesDeleted:
+          type: integer
+          format: int64
+          description: JetBrains Inline Chat 删除行数。
+        nonAiLinesAdded:
+          type: integer
+          format: int64
+          description: 非 AI 新增行数。
+        nonAiLinesDeleted:
+          type: integer
+          format: int64
+          description: 非 AI 删除行数。
+        message:
+          type: string
+          description: 提交信息（可能为空）。
+        commitTs:
+          type: string
+          format: date-time
+          description: 提交时间（ISO 8601）。
+        createdAt:
+          type: string
+          format: date-time
+          description: 记录创建时间（ISO 8601）。
+
+    ListAiCodeTrackingChangesResponse:
+      type: object
+      description: Change 明细列表响应。
+      properties:
+        success:
+          type: boolean
+          description: '`true` 表示请求成功。'
+        data:
+          $ref: '#/components/schemas/AiCodeTrackingChangeList'
+
+    AiCodeTrackingChangeList:
+      type: object
+      properties:
+        items:
+          type: array
+          description: Change 明细列表。
+          items:
+            $ref: '#/components/schemas/AiCodeTrackingChange'
+        pagination:
+          $ref: '#/components/schemas/AiCodeTrackingPagination'
+
+    AiCodeTrackingChange:
+      type: object
+      description: IDE 内 AI 代码编辑事件（尚未 git commit）。
+      properties:
+        changeId:
+          type: string
+          description: 变更事件唯一标识。
+        userId:
+          type: string
+          description: 用户 UUID。
+        userEmail:
+          type: string
+          description: 用户邮箱（可能为空）。
+        source:
+          $ref: '#/components/schemas/AiCodeSource'
+        model:
+          type: string
+          description: 模型级别：`lite`、`efficient`、`auto`（可能为空）。`lite` 仅用于表示历史用量，不代表当前可选模型档位。
+        totalLinesAdded:
+          type: integer
+          format: int64
+          description: 总新增行数。
+        totalLinesDeleted:
+          type: integer
+          format: int64
+          description: 总删除行数。
+        metadata:
+          type: array
+          description: 文件级别变更明细（可能为空）。
+          items:
+            $ref: '#/components/schemas/AiCodeTrackingChangeFile'
+        createdAt:
+          type: string
+          format: date-time
+          description: 事件时间（ISO 8601）。
+
+    AiCodeTrackingChangeFile:
+      type: object
+      description: 文件级别变更明细。
+      properties:
+        fileName:
+          type: string
+          description: 文件名。
+        fileExtension:
+          type: string
+          description: 文件扩展名。
+        linesAdded:
+          type: integer
+          format: int64
+          description: 文件新增行数。
+        linesDeleted:
+          type: integer
+          format: int64
+          description: 文件删除行数。
+
+    # ======================= 群组 =======================
+    Group:
+      type: object
+      description: 组织群组（用户组）。`source` 为 `manual` 时可写；其他来源只读并返回 `isManaged` 为 true。
+      required: [ id, organizationId, displayName, source, isManaged, memberCount ]
+      properties:
+        id:
+          type: string
+          description: 群组 ID。
+        organizationId:
+          type: string
+          description: 组织 ID。
+        displayName:
+          type: string
+          description: 群组名称。
+        description:
+          type: string
+          description: 描述；为空时省略。
+        source:
+          type: string
+          description: 群组来源，例如 `manual` 或 `scim`。
+        externalId:
+          type: string
+          description: 来源系统中的群组 ID；为空时省略。
+        syncType:
+          type: string
+          description: 同步类型，例如 `scim`；为空时省略。
+        isManaged:
+          type: boolean
+          description: 成员关系是否由外部来源托管。
+        creatorId:
+          type: string
+          description: 创建人用户 ID；不可用时省略。
+        createdAt:
+          type: string
+          format: date-time
+          description: 创建时间，ISO 8601 格式；不可用时省略。
+        updatedAt:
+          type: string
+          format: date-time
+          description: 最后更新时间，ISO 8601 格式；不可用时省略。
+        memberCount:
+          type: integer
+          format: int32
+          description: 当前群组成员数。
+
+    GroupMember:
+      type: object
+      description: 群组成员。不会返回成员角色或计费组，如需这些字段请使用成员 API。
+      required: [ id, userId, name, status ]
+      properties:
+        id:
+          type: string
+          description: 组织成员 ID。
+        userId:
+          type: string
+          description: 用户 ID；添加或移除群组成员时使用该值。
+        name:
+          type: string
+          description: 成员名称。
+        email:
+          type: string
+          description: 成员邮箱；不可用时省略。
+        status:
+          type: string
+          description: 组织成员状态，例如 `ENABLED` 或 `DISABLED`。
+        joinedAt:
+          type: string
+          format: date-time
+          description: 用户加入组织的时间；不可用时省略。
+        usageLimit:
+          $ref: '#/components/schemas/GroupMemberUsageLimit'
+
+    GroupMemberUsageLimit:
+      type: object
+      description: 当前个人用量上限；不可用时省略。
+      required: [ quotaKey, limitValue, usedValue, isActive ]
+      properties:
+        quotaKey:
+          type: string
+          description: 配额标识。
+        limitValue:
+          type: number
+          format: double
+          description: 上限值；`-1` 表示不限额。
+        usedValue:
+          type: number
+          format: double
+          description: 当前统计期间已用量。
+        resetCycle:
+          type: string
+          description: 重置周期；不可用时省略。
+        isActive:
+          type: boolean
+          description: 该上限是否生效。
+        lastResetAt:
+          type: string
+          format: date-time
+          description: 上次重置时间；不可用时省略。
+        nextResetAt:
+          type: string
+          format: date-time
+          description: 下次重置时间；不可用时省略。
+
+    ListGroupsResponse:
+      type: object
+      description: 群组分页列表。
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标；最后一页省略。
+
+    CreateGroupRequest:
+      type: object
+      required: [ displayName ]
+      properties:
+        displayName:
+          type: string
+          description: 群组名称；会去除首尾空格，且不能为空。
+        description:
+          type: string
+          description: 群组描述。
+        userIds:
+          type: array
+          description: 创建群组时同时加入的用户 UUID（用户 ID，非组织成员 ID），单次最多 100 项；重复 ID 自动去重。
+          maxItems: 100
+          items:
+            type: string
+
+    UpdateGroupRequest:
+      type: object
+      description: 未传字段保持不变。
+      properties:
+        displayName:
+          type: string
+          description: 新群组名称；去除首尾空格后不能为空。
+        description:
+          type: string
+          description: 新描述；空字符串表示清空。
+
+    ListGroupMembersResponse:
+      type: object
+      description: 群组成员分页列表。
+      properties:
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupMember'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标；最后一页省略。
+
+    AddGroupMembersRequest:
+      type: object
+      required: [ userIds ]
+      properties:
+        userIds:
+          type: array
+          description: 要添加的用户 ID（非组织成员 ID），1–100 个非空值。
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+
+    AddGroupMembersResponse:
+      type: object
+      description: 当前群组的前 20 名成员，不包含分页字段。
+      properties:
+        members:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/GroupMember'
+
+    RemoveGroupMembersRequest:
+      type: object
+      required: [ userIds ]
+      properties:
+        userIds:
+          type: array
+          description: 要移除的用户 ID，1–100 个非空值。
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1

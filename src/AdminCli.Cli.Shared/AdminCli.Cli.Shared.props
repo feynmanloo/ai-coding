@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    ConsoleAppFramework emits its runtime types (ConsoleAppFilter, ConsoleAppContext, ConsoleApp) as `internal`
+    into every consuming assembly, so filters cannot live in a compiled shared library. These sources are compiled
+    into each CLI project instead. Import this file from the CLI csproj.
+  -->
+  <ItemGroup>
+    <!-- Required: without it ConsoleAppFramework's generator crashes (CS8785 NullReferenceException) on
+         ConfigureGlobalOptions lambdas instead of reporting the unresolved ConsoleApp symbol. -->
+    <Using Include="ConsoleAppFramework" />
+    <!-- app.GetCliSchema(): powers the cli-schema command and the Debug-build manifest consistency check. -->
+    <PackageReference Include="ConsoleAppFramework.CliSchema" />
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

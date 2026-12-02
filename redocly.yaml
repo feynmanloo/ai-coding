@@ -1,0 +1,9 @@
+extends:
+  - recommended
+rules:
+  info-license: off
+  tag-description: off
+  # Qoder's real API has /members/{member_id}/addon-cap alongside /members/emailInvitations/{invitation_id}.
+  no-ambiguous-paths: off
+  # Multipart `metadata` JSON shapes are kept as named schemas for CLI serialization.
+  no-unused-components: off

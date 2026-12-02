@@ -1,0 +1,1872 @@
+paths:
+  /v1/organizations/{organization_id}/apphub/extension-collections:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listExtensionCollections
+      tags: [ EnterpriseMarket ]
+      summary: 查询集合列表
+      description: |-
+        分页查询企业专属市场中的集合。组织需已开通企业专属市场能力。
+
+        - 最后一页明确返回 `nextToken: ""`；空列表返回 `[]`。
+        - 下一页须沿用相同组织、路径、筛选参数和页大小，仅替换 `nextToken`；不要解析或自行构造游标；分页不保证快照一致性。
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          description: 搜索关键词。
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          description: 内容类型。
+          schema:
+            type: string
+            enum: [ plugin, skill, connector ]
+        - name: product
+          in: query
+          required: false
+          description: 适用产品。
+          schema:
+            type: string
+            enum: [ qoder ]
+        - name: visibilityScope
+          in: query
+          required: false
+          description: 可见范围。
+          schema:
+            type: string
+            enum: [ none, all, group ]
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 集合列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListExtensionCollectionsResponse'
+              example:
+                collections:
+                  - id: 32345678-1234-4234-8234-123456789abc
+                    organizationId: 12345678-1234-4234-8234-123456789abc
+                    name: team-skills
+                    displayName: Team Skills
+                    description: Shared team skills
+                    type: skill
+                    products: [ qoder ]
+                    visibility:
+                      scope: all
+                      targetGroupIds: []
+                    createdAt: '2026-11-11T08:00:00Z'
+                    updatedAt: '2026-11-11T08:00:00Z'
+                maxResults: 20
+                nextToken: ''
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market collections list
+      x-cli-access: read
+    post:
+      operationId: createExtensionCollection
+      tags: [ EnterpriseMarket ]
+      summary: 创建集合
+      description: |-
+        创建企业集合。`type` 与 `products` 创建后不可修改。集合的 `visibility` 决定成员是否能在市场看到集合。
+
+        名称冲突返回 409。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExtensionCollectionRequest'
+            example:
+              name: team-skills
+              displayName: Team Skills
+              description: Shared team skills
+              type: skill
+              products: [ qoder ]
+              visibility:
+                scope: all
+                targetGroupIds: []
+      responses:
+        '201':
+          description: 创建成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionCollectionEnvelope'
+              example:
+                collection:
+                  id: 32345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  name: team-skills
+                  displayName: Team Skills
+                  description: Shared team skills
+                  type: skill
+                  products: [ qoder ]
+                  visibility:
+                    scope: all
+                    targetGroupIds: []
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market collections create
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extension-collections/{collection_id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketCollectionId'
+    get:
+      operationId: getExtensionCollection
+      tags: [ EnterpriseMarket ]
+      summary: 获取集合详情
+      description: 获取单个集合详情（响应为集合对象本身，无外层包装）。
+      responses:
+        '200':
+          description: 集合详情。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionCollection'
+              example:
+                id: 32345678-1234-4234-8234-123456789abc
+                organizationId: 12345678-1234-4234-8234-123456789abc
+                name: team-skills
+                displayName: Team Skills
+                description: Shared team skills
+                type: skill
+                products: [ qoder ]
+                visibility:
+                  scope: all
+                  targetGroupIds: []
+                createdAt: '2026-11-11T08:00:00Z'
+                updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market collections get
+      x-cli-access: read
+    put:
+      operationId: updateExtensionCollection
+      tags: [ EnterpriseMarket ]
+      summary: 更新集合
+      description: |-
+        至少提供一个字段；省略的字段保持原值。不能修改 `type` 或 `products`。
+
+        名称冲突返回 409。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExtensionCollectionRequest'
+            example:
+              displayName: Engineering Skills
+      responses:
+        '200':
+          description: 更新成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionCollectionEnvelope'
+              example:
+                collection:
+                  id: 32345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  name: team-skills
+                  displayName: Engineering Skills
+                  description: Shared team skills
+                  type: skill
+                  products: [ qoder ]
+                  visibility:
+                    scope: all
+                    targetGroupIds: []
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market collections update
+      x-cli-access: write
+    delete:
+      operationId: deleteExtensionCollection
+      tags: [ EnterpriseMarket ]
+      summary: 删除集合
+      description: 仅支持删除空集合，非空集合返回 409。
+      responses:
+        '204':
+          description: 删除成功，无响应体。
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market collections delete
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extensions:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listExtensions
+      tags: [ EnterpriseMarket ]
+      summary: 查询内容列表
+      description: |-
+        分页查询企业内容（Plugin、Skill、Connector）。
+
+        - 最后一页明确返回 `nextToken: ""`；空列表返回 `[]`。
+        - 下一页须沿用相同筛选参数和页大小，仅替换 `nextToken`。
+      parameters:
+        - name: collectionId
+          in: query
+          required: false
+          description: 按集合ID筛选。
+          schema:
+            type: string
+        - name: keyword
+          in: query
+          required: false
+          description: 搜索关键词。
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          description: 内容类型。
+          schema:
+            type: string
+            enum: [ plugin, skill, connector ]
+        - name: status
+          in: query
+          required: false
+          description: 内容状态。
+          schema:
+            type: string
+            enum: [ active, archived ]
+        - name: scope
+          in: query
+          required: false
+          description: 下发范围。
+          schema:
+            type: string
+            enum: [ none, all, group ]
+        - name: contains
+          in: query
+          required: false
+          description: 包内扩展类型；多个值重复传入，例如 `contains=skills&contains=commands`。
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [ hooks, skills, rules, mcp, agents, commands ]
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 内容列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListExtensionsResponse'
+              example:
+                extensions:
+                  - id: 42345678-1234-4234-8234-123456789abc
+                    organizationId: 12345678-1234-4234-8234-123456789abc
+                    collectionId: 32345678-1234-4234-8234-123456789abc
+                    type: skill
+                    name: code-review
+                    displayName: Code Review
+                    description: Review code changes
+                    version: 1.0.0
+                    categoryId: null
+                    clients: [ qoder ]
+                    status: active
+                    distribution:
+                      scope: none
+                      targetGroupIds: []
+                      clientPolicy: configurable
+                    fileHash: example-file-hash
+                    fileSize: 1024
+                    createdAt: '2026-11-11T08:00:00Z'
+                    updatedAt: '2026-11-11T08:00:00Z'
+                maxResults: 20
+                nextToken: ''
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market extensions list
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/apphub/extensions/{extension_id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketExtensionId'
+    get:
+      operationId: getExtension
+      tags: [ EnterpriseMarket ]
+      summary: 获取内容详情
+      description: 获取单个企业内容详情（响应为内容对象本身，无外层包装）。Connector 会返回 `revision`，更新元信息或下发策略时作为 `expectedRevision` 传入。
+      responses:
+        '200':
+          description: 内容详情。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtension'
+              example:
+                id: 42345678-1234-4234-8234-123456789abc
+                organizationId: 12345678-1234-4234-8234-123456789abc
+                collectionId: 32345678-1234-4234-8234-123456789abc
+                type: skill
+                name: code-review
+                displayName: Code Review
+                description: Review code changes
+                version: 1.0.0
+                categoryId: null
+                clients: [ qoder ]
+                status: active
+                distribution:
+                  scope: none
+                  targetGroupIds: []
+                  clientPolicy: configurable
+                fileHash: example-file-hash
+                fileSize: 1024
+                createdAt: '2026-11-11T08:00:00Z'
+                updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market extensions get
+      x-cli-access: read
+    delete:
+      operationId: deleteExtension
+      tags: [ EnterpriseMarket ]
+      summary: 删除内容
+      description: 移除企业内容并执行相关企业包清理，不承诺可恢复。不会删除公共市场的源作品。
+      responses:
+        '204':
+          description: 删除成功，无响应体。
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market extensions delete
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extension-collections/{collection_id}/extensions:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketCollectionId'
+    post:
+      operationId: createExtensionInCollection
+      tags: [ EnterpriseMarket ]
+      summary: 上传并发布到集合
+      description: |-
+        上传一个 Plugin 或 Skill ZIP 并发布到指定集合（`multipart/form-data`，由 HTTP 客户端生成 boundary）。
+
+        - 每次仅允许一个 `file` part 和一个 `metadata` part；其余字段放在 `metadata` JSON 内（见 `CreateExtensionInCollectionMetadata`），不是额外的 part。`metadata` part 的 Content-Type 必须为 `application/json`；无参数时传 `{}`。
+        - 目标集合类型必须与包匹配；Connector 使用 JSON 注册接口（createConnectorInCollection）。无需单独申请上传地址或上传到对象存储。
+        - 省略 `distribution` 时默认 `scope=none`、`clientPolicy=configurable`，不会自动全员下发。
+        - 上传限制：每次仅一个 ZIP，包含一个独立 Plugin 或 Skill（Plugin 内可含多个子 Skill）；单文件最大 50 MiB，完整 multipart 请求最大 51 MiB，ZIP 展开最大 256 MiB、最多 10,000 个条目；不接受路径穿越、符号链接、损坏包或包含多个独立内容的批量包。
+        - ZIP 结构：独立 Skill 必须恰好包含一个顶层目录（目录名即 Skill 名称），目录内有大小写一致的唯一 `SKILL.md`，且不能包含 `.qoder-plugin/plugin.json`；Plugin 必须包含唯一的 `.qoder-plugin/plugin.json`（位于 ZIP 根目录或统一的一层顶层目录下），其 `name`/`version` 提供 Plugin 名称和版本。
+        - 错误：400 包格式或类型无效；409 名称或版本冲突；413 上传请求或文件超过限制；429 上传并发达到限制；503 上传依赖失败（DEPENDENCY_UNAVAILABLE）。
+        - 响应丢失或超时后，先查询资源确认结果，再决定是否重试（注意自动版本生成）。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateExtensionInCollectionMultipartRequest'
+            encoding:
+              file:
+                contentType: application/zip
+              metadata:
+                contentType: application/json
+      responses:
+        '201':
+          description: 发布成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionEnvelope'
+              example:
+                extension:
+                  id: 42345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  collectionId: 32345678-1234-4234-8234-123456789abc
+                  type: skill
+                  name: code-review
+                  displayName: Code Review
+                  description: Review code changes
+                  version: 1.0.0
+                  categoryId: null
+                  clients: [ qoder ]
+                  status: active
+                  distribution:
+                    scope: none
+                    targetGroupIds: []
+                    clientPolicy: configurable
+                  fileHash: example-file-hash
+                  fileSize: 1024
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/MarketPayloadTooLarge' }
+        '429': { $ref: '#/components/responses/MarketTooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/MarketServiceUnavailable' }
+      x-cli-command: market extensions publish
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extensions/{extension_id}/package:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketExtensionId'
+    put:
+      operationId: updateExtensionPackage
+      tags: [ EnterpriseMarket ]
+      summary: 更新内容包
+      description: |-
+        替换 Plugin 或 Skill 的内容包（`multipart/form-data`）。保留内容ID、集合、分类及下发策略；`metadata` 不能传 `categoryId` 或 `distribution`（请使用对应管理接口修改）。
+
+        - `file` 和 `metadata` 为 multipart 字段；其余字段放在 `metadata` JSON 内（见 `UpdateExtensionPackageMetadata`），不是额外的 part。无参数时 `metadata` 传 `{}`。
+        - 版本必须严格大于当前版本。Skill 省略 `version` 时主版本加 1、次版本和修订版本归零（例如 1.0.0 变为 2.0.0）；Plugin 版本来自包 manifest，不可用 metadata 覆盖。
+        - 上传限制同“上传并发布到集合”：单文件最大 50 MiB，完整请求最大 51 MiB，ZIP 展开最大 256 MiB、最多 10,000 个条目。
+        - 错误：400 包格式无效；409 版本冲突；413 超过限制；429 上传并发达到限制；503 依赖服务暂不可用。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateExtensionPackageMultipartRequest'
+            encoding:
+              file:
+                contentType: application/zip
+              metadata:
+                contentType: application/json
+      responses:
+        '200':
+          description: 更新成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionEnvelope'
+              example:
+                extension:
+                  id: 42345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  collectionId: 32345678-1234-4234-8234-123456789abc
+                  type: skill
+                  name: code-review
+                  displayName: Code Review
+                  description: Review code changes
+                  version: 2.0.0
+                  categoryId: null
+                  clients: [ qoder ]
+                  status: active
+                  distribution:
+                    scope: none
+                    targetGroupIds: []
+                    clientPolicy: configurable
+                  fileHash: example-file-hash
+                  fileSize: 1024
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/MarketPayloadTooLarge' }
+        '429': { $ref: '#/components/responses/MarketTooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/MarketServiceUnavailable' }
+      x-cli-command: market extensions update-package
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extensions/{extension_id}/metadata:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketExtensionId'
+    put:
+      operationId: updateExtensionMetadata
+      tags: [ EnterpriseMarket ]
+      summary: 更新内容元信息
+      description: |-
+        至少提供 `displayName`、`description`、`categoryId` 或 `config` 之一。
+
+        - 更新 Connector 时必须传 `expectedRevision`（先获取详情，取其中的 `revision`）；缺少时返回 400，revision 冲突返回 409。Plugin 和 Skill 不得传入该参数。
+        - `config` 仅 Connector 支持，不接受 OAuth 凭据或认证配置。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExtensionMetadataRequest'
+            example:
+              description: Updated review instructions
+      responses:
+        '200':
+          description: 更新成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionEnvelope'
+              example:
+                extension:
+                  id: 42345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  collectionId: 32345678-1234-4234-8234-123456789abc
+                  type: skill
+                  name: code-review
+                  displayName: Code Review
+                  description: Updated review instructions
+                  version: 1.0.0
+                  categoryId: null
+                  clients: [ qoder ]
+                  status: active
+                  distribution:
+                    scope: none
+                    targetGroupIds: []
+                    clientPolicy: configurable
+                  fileHash: example-file-hash
+                  fileSize: 1024
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market extensions update-metadata
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extensions/{extension_id}/distribution:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketExtensionId'
+    put:
+      operationId: updateExtensionDistribution
+      tags: [ EnterpriseMarket ]
+      summary: 修改内容下发策略
+      description: |-
+        修改内容的下发范围和客户端启用策略（强制启用/静默启用属于内容条目，不是集合属性）。
+
+        - `scope=group` 时 `targetGroupIds` 必填，填写群组 API 返回的群组 `id`（不是成员 ID 或计费组 ID）。
+        - `scope` 非 `none` 时 `clientPolicy` 必填；`scope=none` 且省略 `clientPolicy` 时保留原客户端策略。
+        - Connector 更新必须传 `expectedRevision`（取详情中的 `revision`），冲突返回 409；Plugin 和 Skill 不得传入。
+        - 配置提交成功后，客户端通过既有同步机制获取更新。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExtensionDistributionRequest'
+            example:
+              scope: group
+              targetGroupIds:
+                - 62345678-1234-4234-8234-123456789abc
+              clientPolicy: force_enabled
+      responses:
+        '200':
+          description: 更新成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionEnvelope'
+              example:
+                extension:
+                  id: 42345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  collectionId: 32345678-1234-4234-8234-123456789abc
+                  type: skill
+                  name: code-review
+                  displayName: Code Review
+                  description: Review code changes
+                  version: 1.0.0
+                  categoryId: null
+                  clients: [ qoder ]
+                  status: active
+                  distribution:
+                    scope: group
+                    targetGroupIds:
+                      - 62345678-1234-4234-8234-123456789abc
+                    clientPolicy: force_enabled
+                  fileHash: example-file-hash
+                  fileSize: 1024
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market extensions update-distribution
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extensions/{extension_id}/changelogs:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketExtensionId'
+    get:
+      operationId: listExtensionChangelogs
+      tags: [ EnterpriseMarket ]
+      summary: 查询内容变更日志
+      description: >-
+        分页查询内容的变更日志。最后一页明确返回 `nextToken: ""`。
+      parameters:
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 变更日志列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListExtensionChangelogsResponse'
+              example:
+                changelogs:
+                  - id: 72345678-1234-4234-8234-123456789abc
+                    action: created
+                    version: 1.0.0
+                    scope: none
+                    status: active
+                    changeNote: Initial release
+                    operator:
+                      type: apiKey
+                      id: 22345678-1234-4234-8234-123456789abc
+                    createdAt: '2026-11-11T08:00:00Z'
+                maxResults: 20
+                nextToken: ''
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market extensions changelogs
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/apphub/extensions/{extension_id}/download:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketExtensionId'
+    get:
+      operationId: getExtensionDownloadUrl
+      tags: [ EnterpriseMarket ]
+      summary: 获取内容下载地址
+      description: |-
+        返回包含短期下载 URL 的 JSON（非重定向）。仅 Plugin 和 Skill 支持；Skill 返回原始 Skill ZIP。
+
+        下载地址短期有效，响应包含 `Cache-Control: no-store`，请勿缓存或公开转发。下载依赖失败返回 503（DEPENDENCY_UNAVAILABLE）。
+      responses:
+        '200':
+          description: 下载地址信息。
+          headers:
+            Cache-Control:
+              description: 固定为 `no-store`。
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionDownload'
+              example:
+                extensionId: 42345678-1234-4234-8234-123456789abc
+                version: 1.0.0
+                downloadUrl: https://example.com/package.zip?signature=example
+                expiresAt: '2026-11-11T08:10:00Z'
+                fileHash: example-file-hash
+                fileSize: 1024
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/MarketServiceUnavailable' }
+      x-cli-command: market extensions download-url
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/apphub/extension-categories:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listExtensionCategories
+      tags: [ EnterpriseMarket ]
+      summary: 查询分类列表
+      description: >-
+        分页查询企业分类。最后一页明确返回 `nextToken: ""`；空列表返回 `[]`。
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          description: 搜索关键词。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 分类列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListExtensionCategoriesResponse'
+              example:
+                categories:
+                  - id: 52345678-1234-4234-8234-123456789abc
+                    organizationId: 12345678-1234-4234-8234-123456789abc
+                    name: Engineering
+                    sortOrder: 10
+                    usageCount: 0
+                    isSystem: false
+                    createdAt: '2026-11-11T08:00:00Z'
+                    updatedAt: '2026-11-11T08:00:00Z'
+                maxResults: 20
+                nextToken: ''
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market categories list
+      x-cli-access: read
+    post:
+      operationId: createExtensionCategory
+      tags: [ EnterpriseMarket ]
+      summary: 创建分类
+      description: 创建企业分类。名称冲突返回 409。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExtensionCategoryRequest'
+            example:
+              name: Engineering
+              sortOrder: 10
+      responses:
+        '201':
+          description: 创建成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionCategoryEnvelope'
+              example:
+                category:
+                  id: 52345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  name: Engineering
+                  sortOrder: 10
+                  usageCount: 0
+                  isSystem: false
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market categories create
+      x-cli-access: write
+    put:
+      operationId: batchUpdateExtensionCategories
+      tags: [ EnterpriseMarket ]
+      summary: 批量更新分类
+      description: |-
+        批量修改分类名称和/或排序值。批量操作仅用于分类管理，不支持批量上传 ZIP。只修改传入项，未传入的分类不会被删除。
+
+        `items` 为 1–1000 项，ID 不得重复，且不得包含系统分类 uncategorized；每项 `name` 与 `sortOrder` 至少提供一个。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchUpdateExtensionCategoriesRequest'
+            example:
+              items:
+                - id: 52345678-1234-4234-8234-123456789abc
+                  sortOrder: 20
+      responses:
+        '200':
+          description: 更新成功，返回被修改的分类。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchUpdateExtensionCategoriesResponse'
+              example:
+                categories:
+                  - id: 52345678-1234-4234-8234-123456789abc
+                    organizationId: 12345678-1234-4234-8234-123456789abc
+                    name: Engineering
+                    sortOrder: 20
+                    usageCount: 0
+                    isSystem: false
+                    createdAt: '2026-11-11T08:00:00Z'
+                    updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market categories batch-update
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extension-categories/{category_id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketCategoryId'
+    get:
+      operationId: getExtensionCategory
+      tags: [ EnterpriseMarket ]
+      summary: 获取分类详情
+      description: 获取单个分类详情（响应为分类对象本身，无外层包装）。
+      responses:
+        '200':
+          description: 分类详情。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionCategory'
+              example:
+                id: 52345678-1234-4234-8234-123456789abc
+                organizationId: 12345678-1234-4234-8234-123456789abc
+                name: Engineering
+                sortOrder: 10
+                usageCount: 0
+                isSystem: false
+                createdAt: '2026-11-11T08:00:00Z'
+                updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market categories get
+      x-cli-access: read
+    put:
+      operationId: updateExtensionCategory
+      tags: [ EnterpriseMarket ]
+      summary: 更新分类
+      description: 至少提供一个字段。系统分类 uncategorized 不可修改。名称冲突返回 409。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExtensionCategoryRequest'
+            example:
+              sortOrder: 20
+      responses:
+        '200':
+          description: 更新成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionCategoryEnvelope'
+              example:
+                category:
+                  id: 52345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  name: Engineering
+                  sortOrder: 20
+                  usageCount: 0
+                  isSystem: false
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market categories update
+      x-cli-access: write
+    delete:
+      operationId: deleteExtensionCategory
+      tags: [ EnterpriseMarket ]
+      summary: 删除分类
+      description: 仍被内容引用时返回 409；先调整内容分类再删除。系统分类 uncategorized 不可删除。
+      responses:
+        '204':
+          description: 删除成功，无响应体。
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market categories delete
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extension-collections/{collection_id}/marketplace-items:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketCollectionId'
+    get:
+      operationId: listMarketplaceItems
+      tags: [ EnterpriseMarket ]
+      summary: 查询可导入的公共市场内容
+      description: >-
+        按目标集合类型查询公共市场候选内容，检查 `status`、`reason` 及 `existingExtensionId` 后再决定是否导入。最后一页明确返回 `nextToken: ""`。
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          description: 搜索关键词。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 候选内容列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListMarketplaceItemsResponse'
+              example:
+                items:
+                  - sourceType: qoder_skill
+                    sourceId: 82345678-1234-4234-8234-123456789abc
+                    name: code-review
+                    displayName: Code Review
+                    description: Review code changes
+                    version: 1.0.0
+                    status: importable
+                    reason: ''
+                    existingExtensionId: null
+                maxResults: 20
+                nextToken: ''
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market marketplace list
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/apphub/extension-collections/{collection_id}/imports:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketCollectionId'
+    post:
+      operationId: importMarketplaceItem
+      tags: [ EnterpriseMarket ]
+      summary: 导入公共市场内容
+      description: |-
+        将一个公共市场内容导入到目标集合（每次导入一个内容）。公共源作品不变。
+
+        - `onConflict=overwrite` 可能创建新的企业内容ID，不继承旧副本下发策略，默认 `scope=none`；覆盖导入不是整体原子回滚。
+        - 失败或超时后先查询集合确认实际结果，再决定是否重试。
+        - 错误：同名冲突 409/AlreadyExists；来源不存在 404/NotFound；类型不匹配、已下架或解析失败 400/BadRequest；依赖失败 503/DEPENDENCY_UNAVAILABLE。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportMarketplaceItemRequest'
+            example:
+              sourceType: qoder_skill
+              sourceId: 82345678-1234-4234-8234-123456789abc
+              onConflict: reject
+      responses:
+        '201':
+          description: 导入成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketImportResult'
+              example:
+                extensionId: 42345678-1234-4234-8234-123456789abc
+                sourceId: 82345678-1234-4234-8234-123456789abc
+                name: code-review
+                version: 1.0.0
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/MarketServiceUnavailable' }
+      x-cli-command: market marketplace import
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/apphub/extension-collections/{collection_id}/connectors:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/MarketCollectionId'
+    post:
+      operationId: createConnectorInCollection
+      tags: [ EnterpriseMarket ]
+      summary: 注册Connector
+      description: |-
+        通过 JSON 注册 Connector（不上传 ZIP）。集合 `type` 必须为 connector。不接收 OAuth 凭据或认证配置。
+
+        - `config` 必须包含且仅包含一个 server；所选协议、URL 及运行方式需符合当前产品的连接配置规则。
+        - 省略 `distribution` 时默认 `scope=none`、`clientPolicy=configurable`。
+        - 名称冲突返回 409。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConnectorInCollectionRequest'
+            example:
+              name: docs
+              displayName: Docs
+              config:
+                servers:
+                  - name: docs
+                    protocol: streamable_http
+                    url: https://example.com/mcp
+      responses:
+        '201':
+          description: 注册成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketExtensionEnvelope'
+              example:
+                extension:
+                  id: 42345678-1234-4234-8234-123456789abc
+                  organizationId: 12345678-1234-4234-8234-123456789abc
+                  collectionId: 32345678-1234-4234-8234-123456789abc
+                  type: connector
+                  name: docs
+                  displayName: Docs
+                  description: Review code changes
+                  version: ''
+                  categoryId: null
+                  clients: [ qoder ]
+                  status: active
+                  distribution:
+                    scope: none
+                    targetGroupIds: []
+                    clientPolicy: configurable
+                  fileHash: ''
+                  fileSize: 0
+                  createdAt: '2026-11-11T08:00:00Z'
+                  updatedAt: '2026-11-11T08:00:00Z'
+                  revision: 1
+                  config:
+                    servers:
+                      - name: docs
+                        protocol: streamable_http
+                        url: https://example.com/mcp
+                        enabled: true
+                        runtimeKind: client_direct
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+      x-cli-command: market connectors create
+      x-cli-access: write
+
+components:
+  parameters:
+    MarketCollectionId:
+      name: collection_id
+      in: path
+      required: true
+      description: 集合ID，来自集合查询或创建响应的 `id`。
+      schema:
+        type: string
+    MarketExtensionId:
+      name: extension_id
+      in: path
+      required: true
+      description: 内容ID，来自内容查询或发布响应的 `id`。
+      schema:
+        type: string
+    MarketCategoryId:
+      name: category_id
+      in: path
+      required: true
+      description: 分类ID，来自分类查询或创建响应的 `id`。
+      schema:
+        type: string
+
+  responses:
+    MarketPayloadTooLarge:
+      description: 上传请求或文件超过限制（单文件 50 MiB，完整请求 51 MiB）。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    MarketTooManyRequests:
+      description: 请求过多或上传并发达到限制。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    MarketServiceUnavailable:
+      description: 依赖服务暂不可用（例如 DEPENDENCY_UNAVAILABLE）。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    MarketVisibility:
+      type: object
+      description: 集合的市场可见范围。
+      required: [ scope ]
+      properties:
+        scope:
+          type: string
+          description: none：全员不可见；all：全员可见；group：指定群组可见。
+          enum: [ none, all, group ]
+        targetGroupIds:
+          type: array
+          description: 仅 scope=group 时必填且非空，最多 1000 个本组织群组ID（群组 API 返回的 `id`），不得重复；其他 scope 省略或传 []。
+          maxItems: 1000
+          uniqueItems: true
+          items:
+            type: string
+
+    MarketDistribution:
+      type: object
+      description: 内容的下发范围和客户端启用策略。新上传或注册时省略则默认 scope=none、clientPolicy=configurable。
+      required: [ scope ]
+      properties:
+        scope:
+          type: string
+          description: none：不下发；all：全员；group：指定群组。
+          enum: [ none, all, group ]
+        targetGroupIds:
+          type: array
+          description: 仅 scope=group 时必填且非空，最多 1000 个本组织群组ID，不得重复；其他 scope 省略或传 []。
+          maxItems: 1000
+          uniqueItems: true
+          items:
+            type: string
+        clientPolicy:
+          type: string
+          nullable: true
+          description: configurable：允许用户配置启停；force_enabled：可见且强制启用；silent_enabled：静默启用。scope 非 none 时请求必填。历史内容无法映射到上述策略时，响应可为 null。
+          enum: [ configurable, force_enabled, silent_enabled ]
+
+    MarketExtensionCollection:
+      type: object
+      description: 企业集合。
+      properties:
+        id:
+          type: string
+          description: 集合ID。
+        organizationId:
+          type: string
+          description: 所属组织ID。
+        name:
+          type: string
+          description: 集合名称。
+        displayName:
+          type: string
+          description: 显示名称。
+        description:
+          type: string
+          description: 集合描述。
+        type:
+          type: string
+          description: 集合类型；创建后不可修改。
+          enum: [ plugin, skill, connector ]
+        products:
+          type: array
+          description: 适用产品，例如 ["qoder"]。
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/MarketVisibility'
+        createdAt:
+          type: string
+          description: 创建时间，RFC3339 格式；未提供时可能为空字符串。
+        updatedAt:
+          type: string
+          description: 更新时间，RFC3339 格式；未提供时可能为空字符串。
+
+    MarketExtensionCollectionEnvelope:
+      type: object
+      description: 包含单个集合的响应（创建/更新集合）。
+      properties:
+        collection:
+          $ref: '#/components/schemas/MarketExtensionCollection'
+
+    MarketConnectorServer:
+      type: object
+      description: Connector 的单个连接服务器配置。
+      required: [ name, protocol ]
+      properties:
+        name:
+          type: string
+          description: 必填，去除首尾空白后不能为空，不允许控制字符。
+        protocol:
+          type: string
+          description: 连接协议。
+          enum: [ streamable_http, sse, stdio ]
+        url:
+          type: string
+          description: streamable_http 或 sse 必填，必须为 HTTPS URL，不能含用户信息、查询参数（包括空的 ?）或片段。stdio 不得填写。
+        command:
+          type: string
+          description: stdio 必填，不能仅包含空白或含换行、空字符；远程协议不得填写。
+        args:
+          type: array
+          description: 仅 stdio 可选，命令参数；远程协议不得配置。
+          items:
+            type: string
+        env:
+          type: object
+          description: 仅 stdio 可选，环境变量（值为字符串），不得包含凭据；远程协议不得配置。
+          additionalProperties:
+            type: string
+        enabled:
+          type: boolean
+          description: 可选，默认 true。
+          default: true
+        runtimeKind:
+          type: string
+          description: 可选，仅支持 client_direct，默认 client_direct。
+          enum: [ client_direct ]
+          default: client_direct
+        description:
+          type: string
+          description: 描述，可选。
+
+    MarketConnectorConfig:
+      type: object
+      description: Connector 可公开的连接配置。仅接受列出的连接字段，不接受 OAuth 凭据或认证配置。
+      required: [ servers ]
+      properties:
+        servers:
+          type: array
+          description: 必须且只能包含一个 server。
+          minItems: 1
+          maxItems: 1
+          items:
+            $ref: '#/components/schemas/MarketConnectorServer'
+
+    MarketExtension:
+      type: object
+      description: 企业内容（Plugin、Skill 或 Connector）。
+      properties:
+        id:
+          type: string
+          description: 内容ID。
+        organizationId:
+          type: string
+          description: 组织ID。
+        collectionId:
+          type: string
+          description: 集合ID。
+        type:
+          type: string
+          description: 内容类型。
+          enum: [ plugin, skill, connector ]
+        name:
+          type: string
+          description: 名称。
+        displayName:
+          type: string
+          description: 显示名称。
+        description:
+          type: string
+          description: 描述。
+        version:
+          type: string
+          description: 内容版本（Connector 可能为空字符串）。
+        categoryId:
+          type: string
+          nullable: true
+          description: 分类ID；未指定分类时为 null。
+        clients:
+          type: array
+          description: 适用产品，从集合获取。
+          items:
+            type: string
+        status:
+          type: string
+          description: 内容状态，例如 active、archived。
+        distribution:
+          $ref: '#/components/schemas/MarketDistribution'
+        fileHash:
+          type: string
+          description: 包文件哈希；无包时可为空。
+        fileSize:
+          type: integer
+          format: int64
+          description: 包大小，单位字节。
+        config:
+          $ref: '#/components/schemas/MarketConnectorConfig'
+        revision:
+          type: integer
+          format: int64
+          description: 仅 Connector 返回，更新元信息或下发策略时作为 expectedRevision 传入。
+        createdAt:
+          type: string
+          description: 创建时间，RFC3339 格式；未提供时可能为空字符串。
+        updatedAt:
+          type: string
+          description: 更新时间，RFC3339 格式；未提供时可能为空字符串。
+
+    MarketExtensionEnvelope:
+      type: object
+      description: 包含单个内容的响应（发布、换包、更新元信息/下发策略、注册 Connector）。
+      properties:
+        extension:
+          $ref: '#/components/schemas/MarketExtension'
+
+    MarketExtensionCategory:
+      type: object
+      description: 企业内容分类。
+      properties:
+        id:
+          type: string
+          description: 分类ID。
+        organizationId:
+          type: string
+          description: 组织ID。
+        name:
+          type: string
+          description: 分类名称。
+        sortOrder:
+          type: integer
+          format: int32
+          description: 排序值。
+        usageCount:
+          type: integer
+          format: int32
+          description: 引用该分类的内容数量。
+        isSystem:
+          type: boolean
+          description: 是否系统分类；uncategorized 不可修改或删除。
+        createdAt:
+          type: string
+          description: 创建时间，RFC3339 格式；未提供时可能为空字符串。
+        updatedAt:
+          type: string
+          description: 更新时间，RFC3339 格式；未提供时可能为空字符串。
+
+    MarketExtensionCategoryEnvelope:
+      type: object
+      description: 包含单个分类的响应（创建/更新分类）。
+      properties:
+        category:
+          $ref: '#/components/schemas/MarketExtensionCategory'
+
+    MarketChangelogOperator:
+      type: object
+      description: 变更操作者。
+      properties:
+        type:
+          type: string
+          description: user 或 apiKey。
+          enum: [ user, apiKey ]
+        id:
+          type: string
+          description: 用户ID或组织 API Key ID，不是 API Key 密钥本身。
+        email:
+          type: string
+          description: 用户邮箱；不可用时省略。
+
+    MarketExtensionChangelog:
+      type: object
+      description: 内容变更日志。
+      properties:
+        id:
+          type: string
+          description: 日志ID。
+        action:
+          type: string
+          description: 变更动作，例如 created、updated、scope_changed、status_changed、archived。
+        version:
+          type: string
+          description: 变更记录中的版本。
+        scope:
+          type: string
+          description: 变更记录中的下发范围。
+        status:
+          type: string
+          description: 变更记录中的状态。
+        changeNote:
+          type: string
+          description: 变更说明。
+        operator:
+          $ref: '#/components/schemas/MarketChangelogOperator'
+        createdAt:
+          type: string
+          description: 创建时间，RFC3339 格式；未提供时可能为空字符串。
+
+    MarketplaceCandidate:
+      type: object
+      description: 可导入的公共市场候选内容。
+      properties:
+        sourceType:
+          type: string
+          description: 公共内容类型。
+          enum: [ qoder_plugin, qoder_skill ]
+        sourceId:
+          type: string
+          description: 公共市场内容ID，用于导入请求。
+        name:
+          type: string
+          description: 名称。
+        displayName:
+          type: string
+          description: 显示名称。
+        description:
+          type: string
+          description: 描述。
+        version:
+          type: string
+          description: 版本。
+        status:
+          type: string
+          description: 可导入状态。
+          enum: [ importable, confirm_required, not_importable ]
+        reason:
+          type: string
+          description: 状态原因，例如 same_collection_name_conflict 或 other_collection_name_conflict；无原因时为空字符串。
+        existingExtensionId:
+          type: string
+          nullable: true
+          description: 冲突的企业内容ID；无冲突时为 null。
+
+    MarketExtensionDownload:
+      type: object
+      description: 内容包的短期下载地址信息。
+      properties:
+        extensionId:
+          type: string
+          description: 企业内容ID。
+        version:
+          type: string
+          description: 版本。
+        downloadUrl:
+          type: string
+          description: 短期下载URL；请勿缓存或公开转发。
+        expiresAt:
+          type: string
+          format: date-time
+          description: URL 过期时间，RFC3339。
+        fileHash:
+          type: string
+          description: 包文件哈希。
+        fileSize:
+          type: integer
+          format: int64
+          description: 包大小，单位字节。
+
+    MarketImportResult:
+      type: object
+      description: 公共市场内容导入结果。需要完整内容时再获取详情。
+      properties:
+        extensionId:
+          type: string
+          description: 导入后企业内容ID。
+        sourceId:
+          type: string
+          description: 公共市场源内容ID。
+        name:
+          type: string
+          description: 导入内容名称。
+        version:
+          type: string
+          description: 导入内容版本。
+
+    ListExtensionCollectionsResponse:
+      type: object
+      properties:
+        collections:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketExtensionCollection'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标；最后一页为空字符串。
+
+    ListExtensionsResponse:
+      type: object
+      properties:
+        extensions:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketExtension'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标；最后一页为空字符串。
+
+    ListExtensionChangelogsResponse:
+      type: object
+      properties:
+        changelogs:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketExtensionChangelog'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标；最后一页为空字符串。
+
+    ListExtensionCategoriesResponse:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketExtensionCategory'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标；最后一页为空字符串。
+
+    ListMarketplaceItemsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketplaceCandidate'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标；最后一页为空字符串。
+
+    BatchUpdateExtensionCategoriesResponse:
+      type: object
+      properties:
+        categories:
+          type: array
+          description: 更新后的分类。
+          items:
+            $ref: '#/components/schemas/MarketExtensionCategory'
+
+    CreateExtensionCollectionRequest:
+      type: object
+      required: [ name, type, products, visibility ]
+      properties:
+        name:
+          type: string
+          description: 名称，不可为空，最多 128 个 UTF-8 字节。
+          minLength: 1
+        displayName:
+          type: string
+          description: 显示名称，最多 256 个 UTF-8 字节。
+        description:
+          type: string
+          description: 描述，最多 2048 个 UTF-8 字节。
+        type:
+          type: string
+          description: 集合类型；创建后不可修改。
+          enum: [ plugin, skill, connector ]
+        products:
+          type: array
+          description: 适用产品，传 ["qoder"]；创建后不能通过本接口修改。
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/MarketVisibility'
+      example:
+        name: team-skills
+        displayName: Team Skills
+        description: Shared team skills
+        type: skill
+        products: [ qoder ]
+        visibility:
+          scope: all
+          targetGroupIds: []
+
+    UpdateExtensionCollectionRequest:
+      type: object
+      description: 至少提供一个字段；省略的字段保持原值。
+      properties:
+        name:
+          type: string
+          description: 非空，最多 128 个 UTF-8 字节。
+          minLength: 1
+        displayName:
+          type: string
+          description: 最多 256 个 UTF-8 字节。
+        description:
+          type: string
+          description: 最多 2048 个 UTF-8 字节。
+        visibility:
+          $ref: '#/components/schemas/MarketVisibility'
+      example:
+        displayName: Engineering Skills
+
+    CreateExtensionInCollectionMetadata:
+      type: object
+      description: 上传并发布到集合时 `metadata` part 的 JSON 结构；无参数时传 {}。拒绝未知字段，最多 64 KiB。
+      properties:
+        version:
+          type: string
+          description: 仅 Skill 可指定版本；省略由服务生成。Plugin 版本来自包 manifest，不可覆盖。
+        categoryId:
+          type: string
+          description: 企业分类ID，省略时不指定分类。
+        distribution:
+          $ref: '#/components/schemas/MarketDistribution'
+        changeNote:
+          type: string
+          description: 变更说明，最多 1024 个 UTF-8 字节。
+      example: {}
+
+    CreateExtensionInCollectionMultipartRequest:
+      type: object
+      required: [ file, metadata ]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 一个 Plugin 或 Skill ZIP，最大 50 MiB。
+        metadata:
+          type: string
+          description: JSON-encoded CreateExtensionInCollectionMetadata（part Content-Type 必须为 application/json；无参数时传 {}）。
+
+    UpdateExtensionPackageMetadata:
+      type: object
+      description: 更新内容包时 `metadata` part 的 JSON 结构；仅支持 version、changeNote（不能传 categoryId 或 distribution）；无参数时传 {}。
+      properties:
+        version:
+          type: string
+          description: 仅 Skill 可指定，必须为严格大于当前版本的语义化版本。省略时主版本加 1，次版本和修订版本归零（例如 1.0.0 变为 2.0.0）。Plugin 版本来自包 manifest，也必须严格大于当前版本，不可用 metadata 覆盖。
+        changeNote:
+          type: string
+          description: 变更说明，最多 1024 个 UTF-8 字节。
+      example: {}
+
+    UpdateExtensionPackageMultipartRequest:
+      type: object
+      required: [ file, metadata ]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 一个替换 ZIP，最大 50 MiB。
+        metadata:
+          type: string
+          description: JSON-encoded UpdateExtensionPackageMetadata（part Content-Type 必须为 application/json；无参数时传 {}）。
+
+    UpdateExtensionMetadataRequest:
+      type: object
+      description: 至少提供 displayName、description、categoryId 或 config 之一。
+      properties:
+        displayName:
+          type: string
+          description: 显示名称。
+        description:
+          type: string
+          description: 描述。
+        categoryId:
+          type: string
+          nullable: true
+          description: 分类ID；null 清除分类；省略保留原分类。
+        config:
+          $ref: '#/components/schemas/MarketConnectorConfig'
+        expectedRevision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Connector 更新必填，取详情中的 revision 且至少为 1；Plugin 和 Skill 不得传入。
+        changeNote:
+          type: string
+          description: 变更说明，最多 1024 个 UTF-8 字节。
+      example:
+        description: Updated review instructions
+
+    UpdateExtensionDistributionRequest:
+      type: object
+      required: [ scope ]
+      properties:
+        scope:
+          type: string
+          description: 下发范围。
+          enum: [ none, all, group ]
+        targetGroupIds:
+          type: array
+          description: 仅 scope=group 时必填，最多 1000 个不重复的本组织群组ID。
+          maxItems: 1000
+          uniqueItems: true
+          items:
+            type: string
+        clientPolicy:
+          type: string
+          description: scope 非 none 时必填；scope=none 且省略时保留原策略。
+          enum: [ configurable, force_enabled, silent_enabled ]
+        expectedRevision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Connector 更新必填，取详情中的 revision 且至少为 1；Plugin 和 Skill 不得传入。
+        changeNote:
+          type: string
+          description: 变更说明，最多 1024 个 UTF-8 字节。
+      example:
+        scope: group
+        targetGroupIds:
+          - 62345678-1234-4234-8234-123456789abc
+        clientPolicy: force_enabled
+
+    CreateExtensionCategoryRequest:
+      type: object
+      required: [ name ]
+      properties:
+        name:
+          type: string
+          description: 名称，不可为空，最多 128 个 UTF-8 字节。
+          minLength: 1
+        sortOrder:
+          type: integer
+          format: int32
+          description: 排序值（int32）。
+      example:
+        name: Engineering
+        sortOrder: 10
+
+    UpdateExtensionCategoryRequest:
+      type: object
+      description: 至少提供一个字段。
+      properties:
+        name:
+          type: string
+          description: 非空分类名称，最多 128 个 UTF-8 字节。
+          minLength: 1
+        sortOrder:
+          type: integer
+          format: int32
+          description: 排序值（int32）。
+      example:
+        sortOrder: 20
+
+    MarketCategoryBatchUpdateItem:
+      type: object
+      description: 批量更新中的单个分类；name 与 sortOrder 至少提供一个。
+      required: [ id ]
+      properties:
+        id:
+          type: string
+          description: 分类ID，不得为 uncategorized。
+        name:
+          type: string
+          description: 非空，最多 128 个 UTF-8 字节。
+          minLength: 1
+        sortOrder:
+          type: integer
+          format: int32
+          description: 排序值（int32）。
+
+    BatchUpdateExtensionCategoriesRequest:
+      type: object
+      required: [ items ]
+      properties:
+        items:
+          type: array
+          description: 1–1000 项，ID 不得重复；只修改传入项。
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/MarketCategoryBatchUpdateItem'
+      example:
+        items:
+          - id: 52345678-1234-4234-8234-123456789abc
+            sortOrder: 20
+
+    ImportMarketplaceItemRequest:
+      type: object
+      required: [ sourceType, sourceId ]
+      properties:
+        sourceType:
+          type: string
+          description: 公共内容类型。
+          enum: [ qoder_plugin, qoder_skill ]
+        sourceId:
+          type: string
+          description: 候选列表返回的公共内容ID。
+        categoryId:
+          type: string
+          description: 企业分类ID，省略时不指定分类。
+        onConflict:
+          type: string
+          description: 冲突处理方式；reject（默认）或 overwrite。
+          enum: [ reject, overwrite ]
+          default: reject
+      example:
+        sourceType: qoder_skill
+        sourceId: 82345678-1234-4234-8234-123456789abc
+        onConflict: reject
+
+    CreateConnectorInCollectionRequest:
+      type: object
+      required: [ name, displayName, config ]
+      properties:
+        name:
+          type: string
+          description: 连接器程序标识，最多 128 个 UTF-8 字节；仅支持小写字母、数字，以及分隔这些字符段的单个连字符（例如 docs-search），不允许开头、结尾或连续的连字符。展示名称使用 displayName。
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+        displayName:
+          type: string
+          description: 显示名称。
+        description:
+          type: string
+          description: 描述。
+        categoryId:
+          type: string
+          description: 企业分类ID，省略时不指定分类。
+        config:
+          $ref: '#/components/schemas/MarketConnectorConfig'
+        distribution:
+          $ref: '#/components/schemas/MarketDistribution'
+        changeNote:
+          type: string
+          description: 变更说明，最多 1024 个 UTF-8 字节。
+      example:
+        name: docs
+        displayName: Docs
+        config:
+          servers:
+            - name: docs
+              protocol: streamable_http
+              url: https://example.com/mcp

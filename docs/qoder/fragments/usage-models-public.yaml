@@ -1,0 +1,1711 @@
+paths:
+  /v1/organizations/{organization_id}/members/{member_id}/usage-events:
+    get:
+      operationId: listMemberUsageEvents
+      tags: [ Usage ]
+      summary: 列出用量事件
+      description: |
+        分页获取指定成员的聚合 Credits 用量记录。
+
+        - 部分记录可能**不返回** `userEmail` 或 `modelTier`，集成时请按可选字段处理。
+        - `nextToken` 为空时不返回，表示已到最后一页。
+        - 金额字段（`cost`、`originalCost`）单位为美元（USD）。
+        - `finishAt` 会随同一事件的新用量上报而更新；`eventId` 和 `beginAt` 保持不变。
+        - 本统计 API 中的 `Lite` / `lite` 仅用于查询或表示历史用量，不代表当前可选模型档位。
+        - 常见 400 原因：日期格式错误、时间范围超过 7 天、`sessionId` 重复指定。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: member_id
+          in: path
+          required: true
+          description: 成员 ID。
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          required: false
+          description: 用量事件开始时间的下界（含），支持 RFC 3339 格式或 Unix 毫秒时间戳。
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          required: false
+          description: 用量事件开始时间的上界（含），支持 RFC 3339 格式或 Unix 毫秒时间戳；同时提供起止时间时，范围不得超过 7 天。
+          schema:
+            type: string
+        - name: sources
+          in: query
+          required: false
+          description: 按来源过滤，逗号分隔。可选值：`IDE`、`CLI`、`JetBrains Plugin`、`Web`、`QoderWork`。
+          schema:
+            type: string
+        - name: operations
+          in: query
+          required: false
+          description: 按操作过滤，逗号分隔。可选值：`Inline Chat`、`Ask`、`Agent`、`Repo Wiki`、`Quest`、`Plan Mode`、`Code Review`、`Optimize Input`、`Voice Input`、`Experts`、`Image`。
+          schema:
+            type: string
+        - name: modelTiers
+          in: query
+          required: false
+          description: 按模型等级过滤，逗号分隔。可选值：`Auto`、`Performance`、`Efficient`、`Lite`、`Ultimate`、`Vision`、`Qwen-Coder-Qoder-1.0`、`Kimi-K2.5`、`GLM-5`、`MiniMax-M2.5`、`DeepSeek-V4.0`、`Qwen3.5-Plus`、`Standard`、`Premium`、`Enterprise`。
+          schema:
+            type: string
+        - name: sessionId
+          in: query
+          required: false
+          description: 会话 ID，精确匹配；最多指定一次，重复返回 400。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListMemberUsageEventsResponse'
+              example:
+                usages:
+                  - eventId: 019c1234-5678-7abc-8def-0123456789ab
+                    timestamp: 1719849600000
+                    beginAt: '2024-07-01T16:00:00Z'
+                    finishAt: '2024-07-01T16:01:00.123Z'
+                    userId: user_abc123
+                    memberId: member_abc123
+                    userEmail: user@example.com
+                    sessionId: session_abc123
+                    source: IDE
+                    operation: Agent
+                    modelTier: Ultimate
+                    credits: 0.35
+                    cost: 0.35
+                    originalCost: 0.35
+                    originalCredits: 0.35
+                  - eventId: 019c1234-5678-7abc-8def-0123456789ac
+                    timestamp: 1719849500000
+                    beginAt: '2024-07-01T15:58:20Z'
+                    finishAt: '2024-07-01T16:00:00.456Z'
+                    userId: user_abc123
+                    memberId: member_abc123
+                    sessionId: ''
+                    source: CLI
+                    operation: Completion
+                    credits: 0.02
+                    cost: 0.02
+                    originalCost: 0.02
+                    originalCredits: 0.02
+                maxResults: 20
+                nextToken: eyJwYWdlIjogMn0=
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: usage member-events
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/members/{member_id}/usage-summary:
+    get:
+      operationId: getMemberUsageSummary
+      tags: [ Usage ]
+      summary: 获取用量汇总
+      description: |
+        按指定维度汇总成员在给定时间范围内的 Credits 消耗。时间范围不得超过 7 天。
+
+        常见 400 错误：缺少必填参数（如 `startDate is required`）、时间范围超限（`date range must not exceed 7 days`）、`groupBy` 无效（`groupBy is required and must be 'source' or 'operation'`）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: member_id
+          in: path
+          required: true
+          description: 成员 ID。
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          required: true
+          description: 开始时间，支持 RFC 3339 格式或 Unix 毫秒时间戳。
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          required: true
+          description: 结束时间，支持 RFC 3339 格式或 Unix 毫秒时间戳。
+          schema:
+            type: string
+        - name: groupBy
+          in: query
+          required: true
+          description: 分组维度：`source`（按来源）或 `operation`（按操作）。
+          schema:
+            type: string
+            enum: [ source, operation ]
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetMemberUsageSummaryResponse'
+              example:
+                summary:
+                  IDE: 12.50
+                  CLI: 3.25
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: usage member-summary
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/usage-events:
+    get:
+      operationId: listOrganizationUsageEvents
+      tags: [ Usage ]
+      summary: 列出组织用量事件
+      description: |
+        分页获取指定组织下所有成员的聚合 Token 用量记录。返回结构与成员用量事件接口一致。
+
+        - 部分记录可能**不返回** `userEmail` 或 `modelTier`，集成时请按可选字段处理。
+        - 接口默认与成员用量事件接口保持一致，不额外过滤正向 Credits 记录；退款、冲正等负向记录也可能返回。
+        - `nextToken` 为空时不返回，表示已到最后一页。
+        - 金额字段（`cost`、`originalCost`）单位为美元（USD）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: startDate
+          in: query
+          required: false
+          description: 用量事件开始时间的下界（含），支持 RFC 3339 格式或 Unix 毫秒时间戳。
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          required: false
+          description: 用量事件开始时间的上界（含），支持 RFC 3339 格式或 Unix 毫秒时间戳；同时提供起止时间时，范围不得超过 7 天。
+          schema:
+            type: string
+        - name: sources
+          in: query
+          required: false
+          description: 按来源过滤，逗号分隔。可选值：`IDE`、`CLI`、`JetBrains Plugin`、`Web`、`QoderWork`。
+          schema:
+            type: string
+        - name: operations
+          in: query
+          required: false
+          description: 按操作过滤，逗号分隔。可选值：`Inline Chat`、`Ask`、`Agent`、`Repo Wiki`、`Quest`、`Plan Mode`、`Code Review`、`Optimize Input`、`Voice Input`、`Experts`。
+          schema:
+            type: string
+        - name: modelTiers
+          in: query
+          required: false
+          description: 按模型等级过滤，逗号分隔。可选值：`Auto`、`Performance`、`Efficient`、`Lite`、`Ultimate`、`Vision`、`Qwen-Coder-Qoder-1.0`、`Kimi-K2.5`、`GLM-5`、`MiniMax-M2.5`、`DeepSeek-V4.0`、`Qwen3.5-Plus`、`Standard`、`Premium`、`Enterprise`。
+          schema:
+            type: string
+        - name: sessionId
+          in: query
+          required: false
+          description: 会话 ID，精确匹配；最多指定一次，重复返回 400。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListOrganizationUsageEventsResponse'
+              example:
+                usages:
+                  - eventId: 019c1234-5678-7abc-8def-0123456789ab
+                    timestamp: 1719849600000
+                    beginAt: '2024-07-01T16:00:00Z'
+                    finishAt: '2024-07-01T16:01:00.123Z'
+                    userId: user_abc123
+                    memberId: member_abc123
+                    userEmail: user@example.com
+                    sessionId: session_abc123
+                    source: IDE
+                    operation: Agent
+                    modelTier: Ultimate
+                    credits: 0.35
+                    cost: 0.35
+                    originalCost: 0.35
+                    originalCredits: 0.35
+                  - eventId: 019c1234-5678-7abc-8def-0123456789ac
+                    timestamp: 1719849500000
+                    beginAt: '2024-07-01T15:58:20Z'
+                    finishAt: '2024-07-01T16:00:00.456Z'
+                    userId: user_def456
+                    memberId: member_def456
+                    sessionId: ''
+                    source: CLI
+                    operation: Ask
+                    credits: -0.02
+                    cost: -0.02
+                    originalCost: -0.02
+                    originalCredits: -0.02
+                maxResults: 20
+                nextToken: eyJwYWdlIjogMn0=
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: usage events
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/resource-packages:
+    get:
+      operationId: listResourcePackages
+      tags: [ Usage ]
+      summary: 查询组织共享资源包
+      description: |
+        查询组织共享资源包的总额度、累计已用量、剩余额度和有效期，适用于额度看板、账单核对与余额提醒。
+
+        - 须使用目标组织的 Organization API Key，API Key 所属组织必须与路径中的 `organization_id` 一致；不能使用个人凭证或服务账号凭证调用。
+        - 返回资源包明细，不包含个人资源包，也不包含跨资源包汇总字段。默认查询全部状态（包含已过期、已用完和已暂停的记录），已删除的资源包不返回；无符合条件的资源包时返回 HTTP 200 和空数组。成功响应带 `Cache-Control: no-store`。
+        - 相同排序值按资源包 ID 确定顺序，方向与 `order` 一致。
+        - 额度字段为 JSON number，可包含小数，不应直接取整。`usedValue` 为资源包生命周期内的累计消费（不按订阅周期重置），可能超过 `limitValue`，不要截断。`remainingValue` 是账面未消费额度，不保证当前可消费；判断有效性时应同时检查 `status` 和 `expiresAt`（状态更新可能存在延迟）。
+        - 分页：首次不传 `nextToken`；响应有非空 `nextToken` 时原样传入下一次请求；翻页期间保持筛选、排序参数和 `maxResults` 不变；游标为不透明字符串，需 URL 编码；翻页不提供跨请求快照。
+        - 错误：400 无效的 `status`、`nextToken` 或 `orderBy`（游标失效时重新开始查询）；401 认证失败；403 访问其他组织或使用非组织身份；500 服务内部错误；503 服务暂时不可用（退避重试）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: status
+          in: query
+          required: false
+          description: 按状态过滤，不区分大小写；不传则不过滤。
+          schema:
+            type: string
+            enum: [ active, exhausted, expired, suspended ]
+        - name: orderBy
+          in: query
+          required: false
+          description: 排序字段。
+          schema:
+            type: string
+            enum: [ expiresAt, activatedAt, remainingValue ]
+            default: expiresAt
+        - name: order
+          in: query
+          required: false
+          description: 排序方向：`asc` 升序或 `desc` 降序，不区分大小写。
+          schema:
+            type: string
+            enum: [ asc, desc ]
+            default: asc
+        - name: maxResults
+          in: query
+          required: false
+          description: 每页数量，建议取值 1–100；大于 100 时按 100，无效值按 20。
+          schema:
+            type: integer
+            format: int32
+            default: 20
+        - name: nextToken
+          in: query
+          required: false
+          description: 上一页响应返回的分页游标，首次请求不传。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResourcePackagesResponse'
+              example:
+                resourcePackages:
+                  - id: 11111111-1111-1111-1111-111111111111
+                    name: Organization Shared Credits Pack
+                    source: purchased
+                    status: active
+                    activatedAt: '2026-09-01T00:00:00Z'
+                    expiresAt: '2027-09-01T00:00:00Z'
+                    limitValue: 3000
+                    usedValue: 800.25
+                    remainingValue: 2199.75
+                    unit: credits
+                maxResults: 20
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: 服务暂时不可用，请使用退避策略重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-cli-command: usage resource-packages
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/service-accounts/resource-packages:
+    get:
+      operationId: listServiceAccountResourcePackages
+      tags: [ Usage ]
+      summary: 查询服务账号资源包
+      description: |
+        查询组织内服务账号专属的 `big_model_credits` 资源包，额度单位固定为 `credits`。
+
+        - 须使用目标组织的 Organization API Key，且组织已开通服务账号能力；不能使用个人凭证或服务账号凭证调用。
+        - 固定按到期时间、创建时间、资源包 ID 升序排列。不支持指定排序字段、时间范围或单个服务账号过滤条件。默认查询全部状态；无符合条件时返回 HTTP 200 和空数组。成功响应带 `Cache-Control: no-store`。
+        - `targetId` 为空的包，其累计用量由共享该包的服务账号共同产生，不能当成某一个账号的独立消费。服务账号资源包没有 `source`、`activatedAt` 字段。
+        - `usedValue` 为生命周期内累计消费，可能超过 `limitValue`；`remainingValue` 是账面未消费额度，不保证当前可消费（已过期、已暂停或已退款的包不能继续使用；生效中的包还受绑定主体、适用条件和预算等限制）。
+        - 分页规则同「查询组织共享资源包」。
+        - 错误：400 无效的 `status` 或 `nextToken`；401 认证失败；403 访问其他组织、使用非组织身份，或组织未开通服务账号能力（可能返回 `OrganizationPlanCapabilityForbidden`）；500 服务内部错误；503 服务暂时不可用。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: status
+          in: query
+          required: false
+          description: 按状态过滤，不区分大小写；不传则不过滤。
+          schema:
+            type: string
+            enum: [ active, exhausted, expired, suspended, refunded ]
+        - name: maxResults
+          in: query
+          required: false
+          description: 每页数量，建议取值 1–100；大于 100 时按 100，无效值按 20。
+          schema:
+            type: integer
+            format: int32
+            default: 20
+        - name: nextToken
+          in: query
+          required: false
+          description: 上一页响应返回的分页游标，首次请求不传。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListServiceAccountResourcePackagesResponse'
+              example:
+                resourcePackages:
+                  - id: 22222222-2222-2222-2222-222222222222
+                    name: Service Account Credits Pack
+                    targetId: ''
+                    quotaKey: big_model_credits
+                    status: active
+                    createdAt: '2026-09-01T00:00:00Z'
+                    expiresAt: '2027-09-01T00:00:00Z'
+                    limitValue: 300000
+                    usedValue: 12.75
+                    remainingValue: 299987.25
+                    unit: credits
+                    applicabilityConditions: []
+                maxResults: 20
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: 服务暂时不可用，请使用退避策略重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-cli-command: service-accounts resource-packages
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/seat-month-batches:
+    get:
+      operationId: listSeatMonthBatches
+      tags: [ Usage ]
+      summary: 列出组织席位·月余额批次
+      description: |
+        **本接口仅适用于通过三方渠道（如云市场兑换码）购买的组织。**
+
+        按组织维度分页返回席位·月余额批次明细。响应只包含每个批次的具体信息，不返回汇总。
+
+        席位·月余额不同于成员统计里的 `remainingSeats`（仅适用于非三方渠道购买的组织，表示已购席位中剩余可用席位数）；席位·月余额表示组织还剩多少可消费的席位·月批次。一个组织可能多次充值，每一笔批次都有独立的剩余数量和到期时间。
+
+        - 分页使用 `pageSize` / `pageToken`：翻页时把响应里的 `nextToken` 原样作为下一次请求的 `pageToken`；`nextToken` 为空时不返回，表示已到最后一页。
+        - 部分批次可能**不返回** `redemptionCodeId`、`sourceChannel`、`thirdPartyInstanceId` 或 `productCode`。
+        - 计算当前可用余额：汇总满足 `status == "active" AND effectiveAt <= now AND expiresAt > now AND remainingSeatMonths > 0` 的批次的 `remainingSeatMonths`。过期状态由后台任务异步刷新，可能存在延迟。
+        - 400 错误：`status` 非法（`invalid status, must be one of: active, exhausted, expired, refunded`）、`pageToken` 非法（`invalid pageToken`）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: status
+          in: query
+          required: false
+          description: 按状态过滤。不传时返回组织下全部批次。
+          schema:
+            type: string
+            enum: [ active, exhausted, expired, refunded ]
+        - name: pageSize
+          in: query
+          required: false
+          description: 每页数量（默认 100，最大 500）。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: pageToken
+          in: query
+          required: false
+          description: 页码游标。翻页时传入上一次响应的 `nextToken` 字段。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSeatMonthBatchesResponse'
+              example:
+                seatMonthBatches:
+                  - id: batch-001
+                    redemptionCodeId: rc-001
+                    status: active
+                    sourceChannel: REDEMPTION_CODE
+                    thirdPartyInstanceId: inst_xxx
+                    productCode: qoder_team_seat_month
+                    reportRequired: true
+                    totalSeatMonths: 120.0
+                    usedSeatMonths: 30.0
+                    remainingSeatMonths: 90.0
+                    effectiveAt: '2026-06-01T00:00:00Z'
+                    expiresAt: '2026-09-01T00:00:00Z'
+                    createdAt: '2026-06-01T00:00:00Z'
+                    updatedAt: '2026-06-10T00:00:00Z'
+                  - id: batch-002
+                    redemptionCodeId: rc-002
+                    status: exhausted
+                    sourceChannel: ANNUAL_RETURN
+                    totalSeatMonths: 30.0
+                    usedSeatMonths: 30.0
+                    remainingSeatMonths: 0.0
+                    effectiveAt: '2026-05-01T00:00:00Z'
+                    expiresAt: '2026-08-01T00:00:00Z'
+                    createdAt: '2026-05-01T00:00:00Z'
+                    updatedAt: '2026-05-20T00:00:00Z'
+                pageSize: 100
+                nextToken: '2'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: usage seat-month-batches
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/seat-month-usages:
+    get:
+      operationId: listSeatMonthUsages
+      tags: [ Usage ]
+      summary: 查询指定周期席位·月消耗
+      description: |
+        **本接口仅适用于通过三方渠道（如云市场兑换码）购买的组织。** 返回的是云市场需要认账/上报的实际净消耗，不是组织内部所有席位·月流水（测试、赠送等非云市场购买、不需要上报的记录不会出现在响应中）。
+
+        按组织维度分页返回指定周期范围内的成员席位·月消耗。响应按成员和计费周期聚合，不返回席位·月批次明细。
+
+        - 计算口径：`netSeatMonths = max(consumedSeatMonths - refundedSeatMonths, 0)`。全额返还后 `netSeatMonths` 可能为 0。
+        - 返还扣减：成员在当前周期被移除且该周期未使用任何 Credits 时，席位·月返还给组织；满足同一组织、可关联原席位分配 ID、带原周期起止时间、返还流水为 `REFUND` / `INCREASE` 的返还会从该周期消耗中扣除。
+        - 查询结果只包含满足 `periodStart >= 请求 periodStart` 且 `periodEnd <= 请求 periodEnd` 的完整计费周期，建议使用实际计费周期边界查询。
+        - 历史边界：接口上线时间为 2026-06-24T16:00:00Z，上线前的数据无法保证完整性。
+        - 排序：按 `periodStart` 倒序、`memberId` 升序、`userId` 升序。分页使用 `pageSize` / `pageToken`，`pageToken` 取响应里的 `nextToken`；未返回 `nextToken` 表示没有下一页。
+        - 400 错误：缺少 `periodStart` / `periodEnd`、时间格式非法（须 RFC3339）、`periodStart` 不早于 `periodEnd`、`pageToken` 非法。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: periodStart
+          in: query
+          required: true
+          description: 周期范围开始时间，RFC 3339 格式，例如 `2026-06-01T00:00:00Z`。
+          schema:
+            type: string
+            format: date-time
+        - name: periodEnd
+          in: query
+          required: true
+          description: 周期范围结束时间，RFC 3339 格式，必须晚于 `periodStart`。
+          schema:
+            type: string
+            format: date-time
+        - name: memberId
+          in: query
+          required: false
+          description: 按组织成员 ID 过滤。
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: false
+          description: 按用户 ID 过滤。
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          required: false
+          description: 每页数量（默认 100，最大 500）。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: pageToken
+          in: query
+          required: false
+          description: 页码游标。翻页时传入上一次响应的 `nextToken` 字段。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSeatMonthUsagesResponse'
+              example:
+                seatMonthUsages:
+                  - memberId: member_abc123
+                    userId: user_abc123
+                    periodStart: '2026-06-01T00:00:00Z'
+                    periodEnd: '2026-07-01T00:00:00Z'
+                    consumedSeatMonths: 20.0
+                    refundedSeatMonths: 5.0
+                    netSeatMonths: 15.0
+                  - memberId: member_def456
+                    userId: user_def456
+                    periodStart: '2026-06-01T00:00:00Z'
+                    periodEnd: '2026-07-01T00:00:00Z'
+                    consumedSeatMonths: 1.0
+                    refundedSeatMonths: 1.0
+                    netSeatMonths: 0.0
+                pageSize: 100
+                nextToken: '2'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: usage seat-month-usages
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/service-accounts/usage/periods:
+    get:
+      operationId: listServiceAccountUsagePeriods
+      tags: [ Usage ]
+      summary: 列出可选账期
+      description: |
+        返回该组织已有的服务账号用量账期，按结束时间、开始时间倒序排列，最新账期在前。没有可选账期时返回 `200 OK` 和 `{"periods":[]}`。
+
+        - 请使用目标组织的 Organization API Key；组织必须已开通服务账号能力（否则 403）。
+        - `periodStart`、`periodEnd` 使用 UTC RFC 3339 字符串，保留原有小数秒（最多 9 位）。请原样回传账期列表中的两个边界（例如传给 `GET /v1/organizations/{organization_id}/service-accounts` 的 `periodStart`/`periodEnd`），不要截断小数秒或自行计算月份。账期为包含开始时间、不包含结束时间的区间。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListServiceAccountUsagePeriodsResponse'
+              example:
+                periods:
+                  - periodStart: '2026-09-01T00:00:00.123456789Z'
+                    periodEnd: '2026-10-01T00:00:00.123456789Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: service-accounts usage periods
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/usage/service-accounts/{service_account_id}/events:
+    get:
+      operationId: listServiceAccountUsageEvents
+      tags: [ Usage ]
+      summary: 列出服务账号用量事件
+      description: |
+        仅返回指定服务账号的事件，按事件开始时间倒序分页。服务账号归档后，其历史用量仍可查询；不存在或不属于该组织的服务账号返回 `404 Not Found`。
+
+        - 使用目标组织的 API Key（`Authorization: Bearer <organization_api_key>`）调用；服务账号长期 Key 和短期 Token 不能调用（403）。
+        - 必须同时传入 `startDate` 和 `endDate`：支持 RFC 3339（如 `2026-07-01T00:00:00Z`）或正数 Unix 毫秒时间戳（如 `1782864000000`）；两个时刻均须晚于 Unix epoch，且 `startDate` 必须早于 `endDate`；时间范围不得超过 7 天；按事件开始时间筛选，包含开始和结束时刻，分段查询时应避免重复包含边界。
+        - 常见 `sources` 取值：`IDE`、`CLI`、`JetBrains Plugin`、`Web`、`Qoder`、`QoderWake`（非完整枚举）。常见 `operations` 取值：`Inline Chat`、`Ask`、`Agent`、`Repo Wiki`、`Quest Mode`、`Plan Mode`、`Code Review`、`Optimize Input`、`Voice Input`、`Experts`。模型等级描述历史用量，不代表当前可选模型列表。
+        - 事件列表只返回可见来源和操作的用量，不含负向冲正。
+        - `nextToken` 为空时不返回，表示已到最后一页；最后一页可以包含数据。下一页沿用原查询条件并原样传入返回的游标。
+        - 金额字段（`cost`、`originalCost`）单位为美元（USD）。
+        - 错误响应也可能保留下游业务错误码，应以实际返回的 `code` 为准。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: service_account_id
+          in: path
+          required: true
+          description: 服务账号 ID。
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          required: true
+          description: 开始时间，RFC 3339 或 Unix 毫秒时间戳。
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          required: true
+          description: 结束时间，RFC 3339 或 Unix 毫秒时间戳。
+          schema:
+            type: string
+        - name: sources
+          in: query
+          required: false
+          description: 来源列表，逗号分隔，例如 `IDE,CLI`；默认全部。
+          schema:
+            type: string
+        - name: operations
+          in: query
+          required: false
+          description: 操作列表，逗号分隔，例如 `Ask,Agent`；默认全部。
+          schema:
+            type: string
+        - name: modelTiers
+          in: query
+          required: false
+          description: 模型等级列表，逗号分隔；默认全部。
+          schema:
+            type: string
+        - name: sessionId
+          in: query
+          required: false
+          description: 会话 ID，精确匹配；同一请求最多指定一次；默认全部。
+          schema:
+            type: string
+        - name: maxResults
+          in: query
+          required: false
+          description: 每页数量，有效范围 `1` 至 `100`，无效值返回 `400`；默认 `20`。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: nextToken
+          in: query
+          required: false
+          description: 上一页响应返回的分页游标。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListServiceAccountUsageEventsResponse'
+              example:
+                events:
+                  - eventId: 019c1234-5678-7abc-8def-0123456789ac
+                    timestamp: 1782864000000
+                    durationMs: 800
+                    principalType: serviceAccount
+                    serviceAccountId: 019c1234-5678-7abc-8def-012345678901
+                    sessionId: session_def456
+                    source: CLI
+                    operation: Agent
+                    modelTier: Standard
+                    credits: 0.5
+                    cost: 0.5
+                    originalCost: 0.64
+                    originalCredits: 0.64
+                maxResults: 20
+                nextToken: eyJwYWdlIjoyfQ==
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: service-accounts usage events
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/usage/service-accounts/{service_account_id}/summary:
+    get:
+      operationId: getServiceAccountUsageSummary
+      tags: [ Usage ]
+      summary: 获取服务账号净用量汇总
+      description: |
+        返回指定服务账号的 Credits 净用量。归档后的历史用量仍可查询；不存在或不属于该组织的服务账号返回 `404`。
+
+        - 使用目标组织的 API Key 调用；服务账号长期 Key 和短期 Token 不能调用（403）。
+        - 仅接受 `startDate` 和 `endDate`；传入 `sources`、`groupBy` 等额外参数返回 `400`。
+        - 必须同时传入 `startDate` 和 `endDate`：支持 RFC 3339 或正数 Unix 毫秒时间戳；两个时刻均须晚于 Unix epoch，且 `startDate` 必须早于 `endDate`；时间范围不得超过 7 天；按事件开始时间筛选，包含开始和结束时刻。
+        - 汇总包含负向冲正，因此可能为负数（事件列表不含负向冲正）。没有用量时 `credits` 为 0。
+        - 错误响应也可能保留下游业务错误码，应以实际返回的 `code` 为准。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: service_account_id
+          in: path
+          required: true
+          description: 服务账号 ID。
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          required: true
+          description: 开始时间，RFC 3339 或正数 Unix 毫秒时间戳。
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          required: true
+          description: 结束时间，RFC 3339 或正数 Unix 毫秒时间戳。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetServiceAccountUsageSummaryResponse'
+              example:
+                credits: 12.5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: service-accounts usage summary
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/official-models:
+    get:
+      operationId: listOfficialModels
+      tags: [ Models ]
+      summary: 列出模型
+      description: |
+        查询各场景下的档位（`level`）和新模型（`modelKey`）及其在本组织内的可见范围策略。适用版本：Enterprise。仅支持 Organization API Key。
+
+        - 实际可管理的档位和新模型以本接口返回结果为准，会随区域和模型目录发布而变化，请勿硬编码 `level` 或 `modelKey`。
+        - 组织从未配置过的目标按 `all` 处理（关闭新模型默认可见性后首次发布的目标除外）。
+        - 删除群组会将该群组从所有名单中移除，但不改变 `scope`；名单被删空后返回原 `scope` 和空 `groupIds`（`group` 目标对全组织不可见，`exclude_group` 目标对全组织可见）。
+        - 本 API 返回组织配置的策略，不返回某个用户最终可见的模型。
+        - 省略 `scenarioType` 时，`scenarios` 固定按 `general`、`experts`、`qoderwork` 顺序返回三项。
+        - `scenarioType` 取值无效时返回 `400`，但响应体为 `{"error": "..."}`，不含 `requestId` 和 `code`，请按 HTTP 状态码判断该错误。
+        - 组织未开通模型策略能力时返回 403 `OrganizationPlanCapabilityForbidden`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: scenarioType
+          in: query
+          required: false
+          description: 只返回指定场景；省略时返回全部场景。
+          schema:
+            type: string
+            enum: [ general, experts, qoderwork ]
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListOfficialModelsResponse'
+              example:
+                scenarios:
+                  - scenarioType: general
+                    levels:
+                      - level: auto
+                        displayName: Auto
+                        scope: all
+                        groupIds: []
+                      - level: ultimate
+                        displayName: Ultimate
+                        scope: exclude_group
+                        groupIds: [ 1c8f3ee2-b970-4b61-93f9-f8be080ae945 ]
+                    newModels:
+                      - modelKey: example-model
+                        displayName: Example Model
+                        scope: group
+                        groupIds: [ 1c8f3ee2-b970-4b61-93f9-f8be080ae945 ]
+                  - scenarioType: experts
+                    levels: []
+                    newModels: []
+                  - scenarioType: qoderwork
+                    levels: []
+                    newModels: []
+        '400':
+          description: '`scenarioType` 取值无效。注意：响应体为 `{"error": "..."}`，不含 `requestId` 和 `code`。'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelScenarioTypeError'
+              example:
+                error: 'invalid scenarioType: must be one of general/experts/qoderwork'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: models list
+      x-cli-access: read
+
+  /v1/organizations/{organization_id}/official-models/policy:
+    put:
+      operationId: updateOfficialModelPolicies
+      tags: [ Models ]
+      summary: 批量更新模型策略
+      description: |
+        更新请求中列出的档位或新模型的可见范围，未列出的目标保持不变。每个列出的目标按请求内容整体替换其 `scope` 和名单。适用版本：Enterprise。仅支持 Organization API Key。
+
+        - `level` 或 `modelKey` 必须存在于「列出模型」返回的对应场景中，二者必须且只能提供一个。
+        - 同一请求中不得重复更新同一目标。
+        - 字符串字段会去除首尾空格；`groupIds` 会丢弃空字符串并去重后再校验。每个群组都必须属于当前组织（手动群组和 SCIM 同步群组均可）。
+        - 每项只接受 `scenarioType`、`level`、`modelKey`、`scope`、`groupIds` 5 个字段；从列出接口响应复制条目时请删除 `displayName` 并补上 `scenarioType`。
+        - `scope` 与 `groupIds` 约束：`group`、`exclude_group` 时至少 1 项；`all`、`none` 时省略或传 `[]`。
+        - 响应中的 `policies` 与请求顺序一致，每项包含 `scenarioType`、`level` 或 `modelKey`、`scope` 和去重后的 `groupIds`，不包含 `displayName`。
+        - 服务端先校验整批请求，任一项失败则返回 `400 BadRequest`，不写入任何数据。校验通过后的写入**不是单一事务**：返回 `5xx` 或请求超时时，部分目标可能已经生效。按目标整体替换，重复提交同一请求结果相同；重试前请先调用「列出模型」确认现状。
+        - 组织未开通模型策略能力时返回 403 `OrganizationPlanCapabilityForbidden`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOfficialModelPoliciesRequest'
+            example:
+              policies:
+                - scenarioType: general
+                  level: ultimate
+                  scope: exclude_group
+                  groupIds: [ 1c8f3ee2-b970-4b61-93f9-f8be080ae945 ]
+                - scenarioType: experts
+                  modelKey: example-model
+                  scope: group
+                  groupIds: [ 1c8f3ee2-b970-4b61-93f9-f8be080ae945 ]
+                - scenarioType: qoderwork
+                  level: premium
+                  scope: none
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateOfficialModelPoliciesResponse'
+              example:
+                policies:
+                  - scenarioType: qoderwork
+                    level: premium
+                    scope: none
+                    groupIds: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: models update-policy
+      x-cli-access: write
+
+  /v1/organizations/{organization_id}/official-models/new-model-default:
+    get:
+      operationId: getNewModelDefaultVisibility
+      tags: [ Models ]
+      summary: 获取新模型默认可见性
+      description: |
+        获取后续新发布的档位和新模型是否默认对本组织可见。组织从未设置时，`defaultVisible` 为 `true`。适用版本：Enterprise。仅支持 Organization API Key；组织未开通模型策略能力时返回 403 `OrganizationPlanCapabilityForbidden`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelNewModelDefaultVisibility'
+              example:
+                defaultVisible: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: models new-model-default get
+      x-cli-access: read
+    put:
+      operationId: updateNewModelDefaultVisibility
+      tags: [ Models ]
+      summary: 更新新模型默认可见性
+      description: |
+        设置后续新发布的档位和新模型是否默认对本组织可见。成功时返回 `200 OK` 和设置后的值。适用版本：Enterprise。
+
+        平台每次发布模型目录时读取该值，并只作用于本次首次出现的档位和新模型：
+        - `true`：不写入策略，按 `all` 对全组织可见；
+        - `false`：为本组织写入 `scope: "none"`，全组织不可见。
+
+        修改该值不会回溯调整已发布的目标，也不会覆盖已有策略。从 `false` 改回 `true` 后，之前已写入 `none` 的目标仍不可见，需通过「批量更新模型策略」显式修改。组织未开通模型策略能力时返回 403 `OrganizationPlanCapabilityForbidden`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateNewModelDefaultVisibilityRequest'
+            example:
+              defaultVisible: false
+      responses:
+        '200':
+          description: 成功，返回设置后的值。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelNewModelDefaultVisibility'
+              example:
+                defaultVisible: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: models new-model-default set
+      x-cli-access: write
+
+  /v1/public/meta:
+    get:
+      operationId: getPublicMeta
+      tags: [ Public ]
+      summary: 查询域名及出口 IP
+      description: |
+        查询 Qoder 在当前环境生效的访问域名和公网出口 IP，用于配置防火墙或 IP／域名白名单。本接口为公开信息，**无需认证**，不需要 API Key 或组织 ID。本接口替代已弃用的 `GET /v1/public/egress-ips`。
+
+        - 不接受路径参数、查询参数（包括分页参数）或请求体；传入时返回 `400 BadRequest`。
+        - 出口 IP：同一环境可能使用多个出口 IP，请放行 `egressIps` 中返回的全部地址。
+        - 访问域名：按 `domains[].pattern` 配置域名白名单，支持精确域名和 `*.` 通配域名。`details` 仅补充具体域名及用途，可能省略，不应视为完整域名列表。
+        - 精确域名和通配域名会去除首尾空白并转换为小写，`purpose` 会去除首尾空白。`domains` 及 `details` 按平台配置顺序返回。
+        - 响应带 `Cache-Control: no-store`，请勿长期缓存结果。
+        - 网络元信息配置尚未加载或暂不可用时返回 `503 InternalError`（不会返回空出口 IP 列表），应视为查询失败。错误体中 `requestId` 与响应头 `X-Request-ID` 一致。
+      security: []
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicMeta'
+              example:
+                egressIps:
+                  - ip: 203.0.113.10
+                    ipVersion: IPv4
+                  - ip: '2001:db8::1'
+                    ipVersion: IPv6
+                domains:
+                  - pattern: '*.example.com'
+                    details:
+                      - domain: api.example.com
+                        purpose: 服务 API 域名
+                  - pattern: example.com
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          description: 网络元信息配置尚未加载或暂不可用（code 为 InternalError）。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                requestId: req_example
+                code: InternalError
+                message: service meta is not available
+      x-cli-command: meta get
+      x-cli-access: read
+
+components:
+  schemas:
+    # ---------- Usage: Credits 用量事件 ----------
+    UsageEvent:
+      type: object
+      description: 聚合 Credits 用量记录（成员或组织维度）。
+      properties:
+        eventId:
+          type: string
+          description: 聚合用量记录的稳定唯一 ID。
+        timestamp:
+          type: integer
+          format: int64
+          description: 开始时间（Unix 毫秒时间戳）。
+        beginAt:
+          type: string
+          format: date-time
+          description: 用量事件开始时间，UTC RFC 3339 格式并保留毫秒精度，与 `timestamp` 表示同一时刻；不随后续上报变化。
+        finishAt:
+          type: string
+          format: date-time
+          description: 最新上报的用量事件结束时间，UTC RFC 3339 格式并保留毫秒精度；不可用时不返回该字段。会随同一事件的新用量上报而更新。
+        userId:
+          type: string
+          description: 用户 ID。
+        memberId:
+          type: string
+          description: 组织成员 ID；无法补充成员信息时可能不返回。
+        userEmail:
+          type: string
+          description: 用户邮箱（可能为空或不返回）。
+        sessionId:
+          type: string
+          description: 会话 ID（可能为空）。
+        source:
+          type: string
+          description: 来源：`IDE`、`CLI`、`JetBrains Plugin`、`Web`、`QoderWork`。
+        operation:
+          type: string
+          description: 操作：`Inline Chat`、`Ask`、`Agent`、`Repo Wiki`、`Quest`、`Plan Mode`、`Code Review`、`Optimize Input`、`Voice Input`、`Experts`、`Image`（文档示例中还出现 `Completion`，故不做严格枚举）。
+        modelTier:
+          type: string
+          description: 模型等级（可能为空或不返回）：`Auto`、`Performance`、`Efficient`、`Lite`、`Ultimate`、`Vision`、`Qwen-Coder-Qoder-1.0`、`Kimi-K2.5`、`GLM-5`、`MiniMax-M2.5`、`DeepSeek-V4.0`、`Qwen3.5-Plus`、`Standard`、`Premium`、`Enterprise`。`Lite` 仅表示历史用量。
+        credits:
+          type: number
+          format: double
+          description: 折后计费 Credits；组织维度可能出现退款、冲正等负值。
+        cost:
+          type: number
+          format: double
+          description: 折后应付金额（USD）。
+        originalCost:
+          type: number
+          format: double
+          description: 原价应付金额（USD）。
+        originalCredits:
+          type: number
+          format: double
+          description: 原价计费 Credits。
+    ListMemberUsageEventsResponse:
+      type: object
+      description: 成员用量事件分页结果。
+      properties:
+        usages:
+          type: array
+          description: 用量记录列表。
+          items:
+            $ref: '#/components/schemas/UsageEvent'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本次请求的每页数量。
+        nextToken:
+          type: string
+          description: 下一页游标，最后一页不返回。
+    ListOrganizationUsageEventsResponse:
+      type: object
+      description: 组织用量事件分页结果，结构与成员用量事件一致。
+      properties:
+        usages:
+          type: array
+          description: 用量记录列表。
+          items:
+            $ref: '#/components/schemas/UsageEvent'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本次请求的每页数量。
+        nextToken:
+          type: string
+          description: 下一页游标，最后一页不返回。
+    GetMemberUsageSummaryResponse:
+      type: object
+      description: 成员用量汇总结果。
+      properties:
+        summary:
+          type: object
+          description: 汇总结果，key 为分组名称（来源或操作），value 为该分组的总 Credits 消耗（保留两位小数）；无用量数据时为空对象。
+          additionalProperties:
+            type: number
+            format: double
+
+    # ---------- Usage: 资源包 ----------
+    UsageResourcePackage:
+      type: object
+      description: 组织共享资源包。
+      properties:
+        id:
+          type: string
+          description: 资源包唯一标识。
+        name:
+          type: string
+          description: 资源包名称。
+        source:
+          type: string
+          description: 来源：`purchased` 购买；`bonus` 运营赠送；`trial` 试用；`carryOver` 版本结转；`refund` 退款补偿发放（资源包来源，不是退款状态）；`dev` 开发用途；`sales` 销售用途；`unknown` 无法识别的来源。
+          enum: [ purchased, bonus, trial, carryOver, refund, dev, sales, unknown ]
+        status:
+          type: string
+          description: 状态：`active` 生效中（仍需结合到期时间及其他消费条件判断）；`exhausted` 额度已用完；`expired` 已过期；`suspended` 已暂停；`unknown` 无法识别的状态。
+          enum: [ active, exhausted, expired, suspended, unknown ]
+        activatedAt:
+          type: string
+          format: date-time
+          description: 激活时间；没有激活时间时不返回该字段。
+        expiresAt:
+          type: string
+          format: date-time
+          description: 到期时间。
+        limitValue:
+          type: number
+          format: double
+          description: 资源包总额度。
+        usedValue:
+          type: number
+          format: double
+          description: 资源包累计已使用额度（生命周期累计，可能超过总额度）。
+        remainingValue:
+          type: number
+          format: double
+          description: 资源包账面剩余额度。
+        unit:
+          type: string
+          description: 额度单位，例如 `credits`；以实际返回值为准。
+    ListResourcePackagesResponse:
+      type: object
+      description: 组织共享资源包分页结果。
+      properties:
+        resourcePackages:
+          type: array
+          description: 当前页资源包列表；无记录时为 `[]`。
+          items:
+            $ref: '#/components/schemas/UsageResourcePackage'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本次请求实际采用的每页数量。
+        nextToken:
+          type: string
+          description: 下一页游标，可省略；不存在或为空表示结束。
+    UsageApplicabilityCondition:
+      type: object
+      description: 资源包的消费适用条件。
+      properties:
+        dimension:
+          type: string
+          description: 适用维度名称，如 `model`。
+        allowedValues:
+          type: array
+          description: 该维度允许的值或匹配表达式。
+          items:
+            type: string
+        matchType:
+          type: string
+          description: '`exact` 精确匹配或 `regex` 正则匹配；无法识别时为 `unknown`。'
+          enum: [ exact, regex, unknown ]
+    UsageServiceAccountResourcePackage:
+      type: object
+      description: 服务账号专属 Credits 资源包（无 `source`、`activatedAt` 字段）。
+      properties:
+        id:
+          type: string
+          description: 资源包唯一标识。
+        name:
+          type: string
+          description: 资源包名称。
+        targetId:
+          type: string
+          description: 为空字符串时，组织内服务账号共享该专属包；非空时，为绑定的服务账号 ID。
+        quotaKey:
+          type: string
+          description: 固定为 `big_model_credits`。
+        status:
+          type: string
+          description: 状态：`active` 生效中；`exhausted` 额度已用完；`expired` 已过期；`suspended` 已暂停；`refunded` 已退款（停止后续消费，保留累计用量）；`unknown` 无法识别的状态。
+          enum: [ active, exhausted, expired, suspended, refunded, unknown ]
+        createdAt:
+          type: string
+          format: date-time
+          description: 创建时间。
+        expiresAt:
+          type: string
+          format: date-time
+          description: 到期时间。
+        limitValue:
+          type: number
+          format: double
+          description: 资源包总额度。
+        usedValue:
+          type: number
+          format: double
+          description: 资源包累计已使用额度（生命周期累计，可能超过总额度）。
+        remainingValue:
+          type: number
+          format: double
+          description: 资源包账面剩余额度，最低为 0。
+        unit:
+          type: string
+          description: 固定为 `credits`。
+        applicabilityConditions:
+          type: array
+          description: 资源包的消费适用条件；空数组表示不限定消费维度。
+          items:
+            $ref: '#/components/schemas/UsageApplicabilityCondition'
+    ListServiceAccountResourcePackagesResponse:
+      type: object
+      description: 服务账号资源包分页结果。
+      properties:
+        resourcePackages:
+          type: array
+          description: 当前页资源包列表；无记录时为 `[]`。
+          items:
+            $ref: '#/components/schemas/UsageServiceAccountResourcePackage'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本次请求实际采用的每页数量。
+        nextToken:
+          type: string
+          description: 下一页游标，可省略；不存在或为空表示结束。
+
+    # ---------- Usage: 席位·月 ----------
+    UsageSeatMonthBatch:
+      type: object
+      description: 席位·月余额批次。
+      properties:
+        id:
+          type: string
+          description: 席位·月批次 ID。
+        redemptionCodeId:
+          type: string
+          description: 关联兑换码记录 ID，不是兑换码明文，可能为空或不返回。
+        status:
+          type: string
+          description: 批次状态：`active` 生效中；`exhausted` 已用尽；`expired` 已过期（后台异步刷新）；`refunded` 已退款作废。
+          enum: [ active, exhausted, expired, refunded ]
+        sourceChannel:
+          type: string
+          description: 来源渠道，例如兑换码（`REDEMPTION_CODE`）、年包返还（`ANNUAL_RETURN`）、云市场等，可能为空或不返回。
+        thirdPartyInstanceId:
+          type: string
+          description: 三方实例 ID，可能为空或不返回。
+        productCode:
+          type: string
+          description: 三方商品码，可能为空或不返回。
+        reportRequired:
+          type: boolean
+          description: 是否参与云市场用量上报。
+        totalSeatMonths:
+          type: number
+          format: double
+          description: 该批次原始席位·月总量。
+        usedSeatMonths:
+          type: number
+          format: double
+          description: 该批次已消耗席位·月。
+        remainingSeatMonths:
+          type: number
+          format: double
+          description: 该批次剩余席位·月。
+        effectiveAt:
+          type: string
+          format: date-time
+          description: 生效时间（RFC 3339 / ISO 8601，UTC）。
+        expiresAt:
+          type: string
+          format: date-time
+          description: 到期时间（RFC 3339 / ISO 8601，UTC）。
+        createdAt:
+          type: string
+          format: date-time
+          description: 创建时间（RFC 3339 / ISO 8601，UTC）。
+        updatedAt:
+          type: string
+          format: date-time
+          description: 更新时间（RFC 3339 / ISO 8601，UTC）。
+    ListSeatMonthBatchesResponse:
+      type: object
+      description: 席位·月余额批次分页结果。
+      properties:
+        seatMonthBatches:
+          type: array
+          description: 席位·月余额批次列表。
+          items:
+            $ref: '#/components/schemas/UsageSeatMonthBatch'
+        pageSize:
+          type: integer
+          format: int32
+          description: 本次请求的每页数量。
+        nextToken:
+          type: string
+          description: 下一页游标（作为下一次请求的 `pageToken`），为空时不返回，表示已到最后一页。
+    UsageSeatMonthUsage:
+      type: object
+      description: 成员在某计费周期的席位·月消耗。
+      properties:
+        memberId:
+          type: string
+          description: 组织成员 ID。
+        userId:
+          type: string
+          description: 用户 ID。
+        periodStart:
+          type: string
+          format: date-time
+          description: 计费周期开始时间，RFC 3339 / ISO 8601 格式。
+        periodEnd:
+          type: string
+          format: date-time
+          description: 计费周期结束时间，RFC 3339 / ISO 8601 格式。
+        consumedSeatMonths:
+          type: number
+          format: double
+          description: 该成员该周期原始消耗的席位·月。
+        refundedSeatMonths:
+          type: number
+          format: double
+          description: 该成员该周期已返还（且可归因到原席位和原周期）的席位·月。
+        netSeatMonths:
+          type: number
+          format: double
+          description: 该成员该周期实际净消耗的席位·月，`max(consumedSeatMonths - refundedSeatMonths, 0)`。
+    ListSeatMonthUsagesResponse:
+      type: object
+      description: 指定周期席位·月消耗分页结果。
+      properties:
+        seatMonthUsages:
+          type: array
+          description: 成员席位·月消耗列表。
+          items:
+            $ref: '#/components/schemas/UsageSeatMonthUsage'
+        pageSize:
+          type: integer
+          format: int32
+          description: 本次请求的每页数量。
+        nextToken:
+          type: string
+          description: 下一页页码游标（作为下一次请求的 `pageToken`），为空时不返回，表示已到最后一页。
+
+    # ---------- Usage: 服务账号用量 ----------
+    ServiceAccountUsageBillingPeriod:
+      type: object
+      description: 服务账号用量账期，包含开始时间、不包含结束时间。
+      properties:
+        periodStart:
+          type: string
+          description: 账期开始时间，UTC RFC 3339 字符串，保留原有小数秒（最多 9 位）。请原样回传，不要截断小数秒（因此未声明 date-time 格式，以免客户端解析丢失精度）。
+          example: '2026-09-01T00:00:00.123456789Z'
+        periodEnd:
+          type: string
+          description: 账期结束时间（不含），UTC RFC 3339 字符串，保留原有小数秒（最多 9 位）。请原样回传，不要截断小数秒。
+          example: '2026-10-01T00:00:00.123456789Z'
+    ListServiceAccountUsagePeriodsResponse:
+      type: object
+      description: 服务账号用量可选账期列表，最新账期在前。
+      properties:
+        periods:
+          type: array
+          description: 账期列表；没有可选账期时为空数组。
+          items:
+            $ref: '#/components/schemas/ServiceAccountUsageBillingPeriod'
+    ServiceAccountUsageEvent:
+      type: object
+      description: 服务账号用量事件。
+      properties:
+        eventId:
+          type: string
+          description: 用量事件的稳定唯一 ID。
+        timestamp:
+          type: integer
+          format: int64
+          description: 事件开始时间，Unix 毫秒时间戳。
+        durationMs:
+          type: integer
+          format: int64
+          description: 事件运行时长，单位毫秒；结束时间早于开始时间时返回 `0`。
+        principalType:
+          type: string
+          description: 固定为 `serviceAccount`。
+          enum: [ serviceAccount ]
+        serviceAccountId:
+          type: string
+          description: 服务账号主体的服务账号 ID。
+        sessionId:
+          type: string
+          description: 会话 ID。
+        source:
+          type: string
+          description: 用量来源。
+        operation:
+          type: string
+          description: 用量操作。
+        modelTier:
+          type: string
+          description: 可选；模型等级。
+        credits:
+          type: number
+          format: double
+          description: 本条事件的折后计费 Credits，大于或等于 0。
+        cost:
+          type: number
+          format: double
+          description: 折后应付金额（USD）。
+        originalCost:
+          type: number
+          format: double
+          description: 原价应付金额（USD）。
+        originalCredits:
+          type: number
+          format: double
+          description: 原价计费 Credits。
+    ListServiceAccountUsageEventsResponse:
+      type: object
+      description: 服务账号用量事件分页结果。
+      properties:
+        events:
+          type: array
+          description: 当前页事件列表。
+          items:
+            $ref: '#/components/schemas/ServiceAccountUsageEvent'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本次请求的每页数量。
+        nextToken:
+          type: string
+          description: 可选；下一页游标，为空时不返回。
+    GetServiceAccountUsageSummaryResponse:
+      type: object
+      description: 服务账号净用量汇总。
+      properties:
+        credits:
+          type: number
+          format: double
+          description: Credits 净用量，包含负向冲正；没有用量时为 `0`，合计可能为负数。
+
+    # ---------- Models ----------
+    ModelScenarioType:
+      type: string
+      description: 场景类型。
+      enum: [ general, experts, qoderwork ]
+    ModelVisibilityScope:
+      type: string
+      description: |
+        可见范围：
+        - `all`：全组织可见，`groupIds` 必须为空；
+        - `group`：仅名单内群组成员可见，`groupIds` 至少 1 项；
+        - `exclude_group`：名单内群组成员不可见、其他成员可见，`groupIds` 至少 1 项；
+        - `none`：全组织不可见，`groupIds` 必须为空。
+        用户属于名单中任一群组即视为命中名单。
+      enum: [ all, group, exclude_group, none ]
+    ModelPolicy:
+      type: object
+      description: 档位或新模型的可见范围策略条目（不含 `scenarioType`，场景以所在的 ModelScenario 为准）。
+      properties:
+        level:
+          type: string
+          description: 档位标识；仅出现在 `levels` 条目中。
+        modelKey:
+          type: string
+          description: 新模型标识；仅出现在 `newModels` 条目中。
+        displayName:
+          type: string
+          description: 展示名，仅用于展示；可能与客户端模型列表中的名称不同。
+        scope:
+          $ref: '#/components/schemas/ModelVisibilityScope'
+        groupIds:
+          type: array
+          description: 名单群组 ID，顺序不保证；`all`、`none` 时为 `[]`。
+          items:
+            type: string
+    ModelScenario:
+      type: object
+      description: 某场景下的档位与新模型策略。
+      properties:
+        scenarioType:
+          $ref: '#/components/schemas/ModelScenarioType'
+        levels:
+          type: array
+          description: 档位列表，按目录顺序；无档位时为 `[]`。
+          items:
+            $ref: '#/components/schemas/ModelPolicy'
+        newModels:
+          type: array
+          description: 新模型列表；无新模型时为 `[]`。
+          items:
+            $ref: '#/components/schemas/ModelPolicy'
+    ListOfficialModelsResponse:
+      type: object
+      description: 模型场景列表。
+      properties:
+        scenarios:
+          type: array
+          description: 场景列表；省略 `scenarioType` 时固定按 `general`、`experts`、`qoderwork` 顺序返回三项。
+          items:
+            $ref: '#/components/schemas/ModelScenario'
+    ModelScenarioTypeError:
+      type: object
+      description: '`scenarioType` 无效时的特殊 400 响应体（不含 `requestId` 和 `code`）。'
+      properties:
+        error:
+          type: string
+          description: 错误说明。
+    ModelPolicyUpdate:
+      type: object
+      description: 单个目标的模型策略（请求项与响应项共用）。`level` 与 `modelKey` 二选一。
+      required: [ scenarioType, scope ]
+      properties:
+        scenarioType:
+          $ref: '#/components/schemas/ModelScenarioType'
+        level:
+          type: string
+          description: 档位标识；与 `modelKey` 二选一。
+        modelKey:
+          type: string
+          description: 新模型标识；与 `level` 二选一。
+        scope:
+          $ref: '#/components/schemas/ModelVisibilityScope'
+        groupIds:
+          type: array
+          description: 群组 ID 列表。`group`、`exclude_group` 时至少 1 项；`all`、`none` 时省略或传 `[]`。会丢弃空字符串并去重；响应中为去重后的列表。
+          items:
+            type: string
+    UpdateOfficialModelPoliciesRequest:
+      type: object
+      required: [ policies ]
+      properties:
+        policies:
+          type: array
+          description: 待更新的策略列表，1–100 项；同一请求中不得重复更新同一目标。
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ModelPolicyUpdate'
+    UpdateOfficialModelPoliciesResponse:
+      type: object
+      properties:
+        policies:
+          type: array
+          description: 更新后的策略，与请求顺序一致；不包含 `displayName`。
+          items:
+            $ref: '#/components/schemas/ModelPolicyUpdate'
+    ModelNewModelDefaultVisibility:
+      type: object
+      description: 新模型默认可见性。
+      properties:
+        defaultVisible:
+          type: boolean
+          description: 新发布目标是否默认可见；组织从未设置时为 `true`。
+    UpdateNewModelDefaultVisibilityRequest:
+      type: object
+      required: [ defaultVisible ]
+      properties:
+        defaultVisible:
+          type: boolean
+          description: 新发布目标是否默认可见。
+
+    # ---------- Public ----------
+    PublicMeta:
+      type: object
+      description: 服务网络元信息（访问域名与出口 IP）。
+      required: [ egressIps, domains ]
+      properties:
+        egressIps:
+          type: array
+          description: 当前生效的全部服务出口 IP，按地址排序并去重。
+          items:
+            $ref: '#/components/schemas/PublicMetaEgressIp'
+        domains:
+          type: array
+          description: 当前生效的粗粒度域名列表；没有域名时返回空数组 `[]`。
+          items:
+            $ref: '#/components/schemas/PublicMetaDomain'
+    PublicMetaEgressIp:
+      type: object
+      required: [ ip, ipVersion ]
+      properties:
+        ip:
+          type: string
+          description: 规范化后的 IP 地址。
+        ipVersion:
+          type: string
+          description: 地址版本，由地址本身推导。
+          enum: [ IPv4, IPv6 ]
+    PublicMetaDomain:
+      type: object
+      required: [ pattern ]
+      properties:
+        pattern:
+          type: string
+          description: 建议放行的精确域名或 `*.` 通配域名（已去除首尾空白并转小写）。
+        details:
+          type: array
+          description: '`pattern` 下的细粒度域名说明；未配置或为空时省略。'
+          items:
+            $ref: '#/components/schemas/PublicMetaDomainDetail'
+    PublicMetaDomainDetail:
+      type: object
+      required: [ domain ]
+      properties:
+        domain:
+          type: string
+          description: 细粒度精确域名或 `*.` 通配域名。
+        purpose:
+          type: string
+          description: 该细粒度域名的用途；未配置或为空时省略。
