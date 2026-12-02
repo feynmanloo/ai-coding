@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [qoder, workbuddy]
+        product: [qoder, trae, workbuddy]
         target:
           # glibc Linux (built on Ubuntu 22.04 for a lower glibc floor: runs on glibc >= 2.35)
           - { rid: linux-x64,        os: ubuntu-22.04 }

@@ -14,6 +14,7 @@ paths:
         - 最佳实践：剩余有效期小于 30 分钟时即可重新获取；建议在过期前 5 分钟主动刷新。
         - 本接口无需携带访问令牌。凭据错误时返回错误码 `1001`（鉴权失败，或 App Key 不存在）。
       security: []
+      x-cli-command: null  # token 由 CLI 内部自动获取并缓存，不作为命令暴露
       requestBody:
         required: true
         content:
@@ -61,6 +62,8 @@ paths:
         相关错误码：`30001` 邮箱已存在；`30003` 可用席位不足；`30007` 用户不存在；`30019` 密码格式不合法；
         `30056` 成员由外部身份源管理；`30069` 全端账号配额不足；`30070` Work 专属账号配额不足；`30100` 部门不存在。
       x-trae-permission: users:write
+      x-cli-command: users add
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -119,6 +122,8 @@ paths:
         相关错误码：`30001` 邮箱已存在；`30003` 可用席位不足；`30056` 成员由外部身份源管理；`30069` 全端账号配额不足；
         `30070` Work 专属账号配额不足；`30100` 部门不存在；`30111` 成员当前状态不允许发送邀请。
       x-trae-permission: users:write
+      x-cli-command: users invite
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -157,6 +162,8 @@ paths:
 
         相关错误码：`30100` 部门不存在；`30108` 部门管理功能未开启。
       x-trae-permission: users:read
+      x-cli-command: users list
+      x-cli-access: read
       parameters:
         - $ref: '#/components/parameters/Page'
         - name: page_size
@@ -252,6 +259,8 @@ paths:
         相关错误码：`30007` 用户不存在；`30056` 成员由外部身份源管理；`30100` 部门不存在；
         `30114` 同时传入的 `user_id` 与 `email` 不属于同一成员，或 `email` 已发生变化。
       x-trae-permission: users:write
+      x-cli-command: users update
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -325,6 +334,8 @@ paths:
 
         相关错误码：`30007` 用户不存在；`30014` 超级管理员不可移除；`30056` 成员由外部身份源管理。
       x-trae-permission: users:delete
+      x-cli-command: users delete
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -371,6 +382,8 @@ paths:
         相关错误码：`30007` 用户不存在；`30019` 密码格式不合法；`30056` 成员由外部身份源管理；
         `30114` 同时传入的 `user_id` 与 `email` 不属于同一成员。
       x-trae-permission: users:write
+      x-cli-command: users reset-passwords
+      x-cli-access: write
       requestBody:
         required: true
         content:
@@ -422,6 +435,8 @@ paths:
 
         说明：原文响应参数表将 `not_found_user_ids`/`not_found_emails` 列在 `items[]` 下，但响应示例中二者位于 `data` 层级；本规范按示例建模于 `data` 层级。
       x-trae-permission: users:read
+      x-cli-command: users batch-get
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -502,6 +517,8 @@ paths:
         114 `modify_member_department` 修改成员归属的部门；115 `send_member_invite` 发送成员邀请；116 `modify_department` 修改部门名称或其直属的部门；
         121 `account_type_change` 修改成员账号类型；122 `modify_early_paygo_config` 修改基础池耗尽前允许提前按量配置。
       x-trae-permission: audit:read
+      x-cli-command: audit admin-logs
+      x-cli-access: read
       parameters:
         - name: start_time
           in: query
@@ -589,6 +606,8 @@ paths:
 
         注意事项：时间跨度（`end_time - start_time`）最大为 90 天。
       x-trae-permission: audit
+      x-cli-command: audit openapi-logs
+      x-cli-access: read
       parameters:
         - name: start_time
           in: query

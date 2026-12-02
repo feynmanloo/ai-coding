@@ -1,0 +1,53 @@
+#nullable enable
+
+namespace Trae.Admin.JsonConverters
+{
+    /// <inheritdoc />
+    public sealed class UsageModelSourceJsonConverter : global::System.Text.Json.Serialization.JsonConverter<global::Trae.Admin.UsageModelSource>
+    {
+        /// <inheritdoc />
+        public override global::Trae.Admin.UsageModelSource Read(
+            ref global::System.Text.Json.Utf8JsonReader reader,
+            global::System.Type typeToConvert,
+            global::System.Text.Json.JsonSerializerOptions options)
+        {
+            switch (reader.TokenType)
+            {
+                case global::System.Text.Json.JsonTokenType.String:
+                {
+                    var stringValue = reader.GetString();
+                    if (stringValue != null)
+                    {
+                        return global::Trae.Admin.UsageModelSourceExtensions.ToEnum(stringValue) ?? default;
+                    }
+
+                    break;
+                }
+                case global::System.Text.Json.JsonTokenType.Number:
+                {
+                    var numValue = reader.GetInt32();
+                    return (global::Trae.Admin.UsageModelSource)numValue;
+                }
+                case global::System.Text.Json.JsonTokenType.Null:
+                {
+                    return default(global::Trae.Admin.UsageModelSource);
+                }
+                default:
+                    throw new global::System.ArgumentOutOfRangeException(nameof(reader));
+            }
+
+            return default;
+        }
+
+        /// <inheritdoc />
+        public override void Write(
+            global::System.Text.Json.Utf8JsonWriter writer,
+            global::Trae.Admin.UsageModelSource value,
+            global::System.Text.Json.JsonSerializerOptions options)
+        {
+            writer = writer ?? throw new global::System.ArgumentNullException(nameof(writer));
+
+            writer.WriteStringValue(global::Trae.Admin.UsageModelSourceExtensions.ToValueString(value));
+        }
+    }
+}

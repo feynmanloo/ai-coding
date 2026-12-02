@@ -14,6 +14,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics:read
+      x-cli-command: stats active-members
+      x-cli-access: read
       parameters:
         - $ref: "#/components/parameters/StatisticsStartDate"
         - $ref: "#/components/parameters/StatisticsEndDate"
@@ -73,6 +75,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics:read
+      x-cli-command: stats ai enterprise
+      x-cli-access: read
       parameters:
         - $ref: "#/components/parameters/StatisticsStartDate"
         - $ref: "#/components/parameters/StatisticsEndDate"
@@ -189,6 +193,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。部门相关：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
       x-trae-permission: statistics:read
+      x-cli-command: stats ai departments
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -281,6 +287,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。成员相关：30007 用户不存在。
       x-trae-permission: statistics:read
+      x-cli-command: stats ai members
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -372,6 +380,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics:read
+      x-cli-command: stats mcp enterprise
+      x-cli-access: read
       parameters:
         - $ref: "#/components/parameters/StatisticsStartDate"
         - $ref: "#/components/parameters/StatisticsEndDate"
@@ -423,6 +433,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。部门相关：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
       x-trae-permission: statistics:read
+      x-cli-command: stats mcp departments
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -469,6 +481,8 @@ paths:
 
         所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。成员相关：30007 用户不存在。
       x-trae-permission: statistics:read
+      x-cli-command: stats mcp members
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -516,6 +530,8 @@ paths:
 
         所需权限：`statistics`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics
+      x-cli-command: stats contribution commits
+      x-cli-access: read
       requestBody:
         required: true
         content:
@@ -570,6 +586,8 @@ paths:
 
         所需权限：`statistics`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
       x-trae-permission: statistics
+      x-cli-command: stats contribution repos
+      x-cli-access: read
       requestBody:
         required: true
         content:

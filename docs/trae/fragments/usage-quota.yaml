@@ -5,6 +5,8 @@ paths:
       tags: [Usage]
       summary: 设置成员的个人用量限额
       x-trae-permission: quota:write
+      x-cli-command: users quota set
+      x-cli-access: write
       description: |
         为指定成员设置个人用量限额，包括 TRAE 内置模型和企业内置模型的限额配置。
 
@@ -78,6 +80,8 @@ paths:
       tags: [Usage]
       summary: 查询成员的个人用量限额
       x-trae-permission: quota:read
+      x-cli-command: users quota get
+      x-cli-access: read
       description: |
         查询指定成员当前的用量限额，包括 TRAE 内置模型和企业内置模型的成员个人限额配置；
         同时返回企业当前的用量计算模式（`trae_model_quota_type`）、是否启用共享额度池（`pooling_enabled`）与额度配置粒度（`quota_granularity`），
@@ -133,6 +137,8 @@ paths:
       tags: [Usage]
       summary: 查询成员在各个模型中的用量
       x-trae-permission: statistics:read
+      x-cli-command: stats models members
+      x-cli-access: read
       description: |
         查询指定时间范围内，指定成员在各个模型中的 Token 用量和扣费金额（按模型汇总）。
 
@@ -192,6 +198,8 @@ paths:
       tags: [Usage]
       summary: 按成员查询用量明细
       x-trae-permission: statistics:read
+      x-cli-command: stats usage members
+      x-cli-access: read
       description: |
         按成员返回模型调用的用量明细（分页），每条明细附带用量发生时成员的直属部门。
 
@@ -268,6 +276,8 @@ paths:
       tags: [Usage]
       summary: 按会话 ID 查询用量明细
       x-trae-permission: statistics:read
+      x-cli-command: stats usage session
+      x-cli-access: read
       description: |
         按会话 ID 查询指定会话的用量明细，每条明细附带用量发生时成员的直属部门。
 
@@ -334,6 +344,8 @@ paths:
       tags: [Usage]
       summary: 查询部门在各个模型中的用量
       x-trae-permission: statistics:read
+      x-cli-command: stats models departments
+      x-cli-access: read
       description: |
         查询指定时间范围内，指定部门在各个模型中的 Token 用量和扣费金额（按模型汇总），适用于核算部门成本、分析模型使用结构等场景。
 
