@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AdminCli.Core/AdminCli.Core.csproj" />
+    <Project Path="src/Qoder.Admin.Cli/Qoder.Admin.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AdminCli.Core.Tests/AdminCli.Core.Tests.csproj" />
+  </Folder>
+</Solution>

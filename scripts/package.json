@@ -1,0 +1,14 @@
+{
+  "name": "ai-coding-scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "merge:qoder": "node merge-spec.mjs qoder",
+    "merge:trae": "node merge-spec.mjs trae",
+    "coverage:qoder": "node check-coverage.mjs qoder",
+    "coverage:trae": "node check-coverage.mjs trae"
+  },
+  "dependencies": {
+    "yaml": "^2.6.0"
+  }
+}

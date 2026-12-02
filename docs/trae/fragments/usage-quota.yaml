@@ -1,0 +1,1029 @@
+paths:
+  /openapi/v1/quota/set_user_usage_quota:
+    post:
+      operationId: setUserUsageQuota
+      tags: [Usage]
+      summary: 设置成员的个人用量限额
+      x-trae-permission: quota:write
+      description: |
+        为指定成员设置个人用量限额，包括 TRAE 内置模型和企业内置模型的限额配置。
+
+        所需权限：`quota:write`。
+
+        **生效规则**
+        - 个人用量限额优先于企业人均用量限额生效；企业整体用量限额或共享额度池总额仍会约束成员的实际可用额度。
+        - 部分更新：仅更新请求中显式传入的额度参数。未传入的限额参数/模型保留当前配置；模型数组中的模型若已有个人限额则更新，否则追加。
+        - 显式传入 `0` 表示该维度"不限制"（不再受企业人均限额约束，但仍受企业整体限额或共享额度池总额约束）；正整数表示具体限额。
+        - 不支持通过本接口清除个人限额配置；恢复企业默认配置需在控制台"用量管理"中使用"恢复默认配额"。
+
+        **前置条件**：先确认企业当前的限额配置粒度 `quota_granularity`（推荐调用"查询成员的个人用量限额"接口 `queryUserUsageQuota`），它决定哪些参数生效：
+        `all` 时使用 `total_excess_quota`；`per_model` 时使用 `trae_model_excess_quota`。
+
+        **注意事项**
+        - `emails` 与 `user_ids` 至少传入一个，可同时传入；系统解析后对重复成员去重，去重后单次最多 50 个成员。
+        - `total_excess_quota` 与 `trae_model_excess_quota` 互斥，单次请求只能传入其中一个。
+        - 至少需传入 `basic_quota`、`total_excess_quota`、`trae_model_excess_quota`、`custom_model_excess_quota` 之一。
+        - 限额数值须为 `0` 或正整数；模型数组中 `name` 不得重复。
+        - 建议：当 `trae_model_quota_type` 为 `token` 时，正数限额按 10000 Token 精度向下取整，建议传入 10000 的整数倍。
+
+        **响应**：全部成功时 `code` 为 0、`data` 为 null。部分成员成功时返回 `code` 60110（partial success），
+        `data` 中包含 `succeeded_users`、`failed_users`、`error_detail`；应先查询 `failed_users` 的当前限额状态再重试失败成员。
+
+        **相关错误码**：30045 限额数值不合法（须为非负整数且未超过系统上限）；60100 `trae_model_quota_type` 与企业当前计算模式不匹配；
+        60101 企业未开启共享额度池却传入了 `basic_quota`；60102 额度配置粒度冲突（`all` 应传 `total_excess_quota`，`per_model` 应传 `trae_model_excess_quota`）；
+        60103 模型展示名不存在；60110 部分成功。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetUserUsageQuotaRequest'
+            example:
+              user_ids: ['123456', '654321']
+              trae_model_quota_type: token
+              total_excess_quota: 50000000
+      responses:
+        '200':
+          description: 成功（`code` 0，`data` 为 null）或部分成功（`code` 60110，`data` 含成功/失败成员列表）。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetUserUsageQuotaResponse'
+              examples:
+                success:
+                  summary: 全部更新成功
+                  value:
+                    code: 0
+                    message: success
+                    request_id: req_xxx
+                    data: null
+                partialSuccess:
+                  summary: 部分更新成功
+                  value:
+                    code: 60110
+                    message: partial success
+                    request_id: req_xxx
+                    data:
+                      succeeded_users: ['123456']
+                      failed_users: ['654321']
+                      error_detail: update quota failed
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /openapi/v1/quota/query_user_usage_quota:
+    post:
+      operationId: queryUserUsageQuota
+      tags: [Usage]
+      summary: 查询成员的个人用量限额
+      x-trae-permission: quota:read
+      description: |
+        查询指定成员当前的用量限额，包括 TRAE 内置模型和企业内置模型的成员个人限额配置；
+        同时返回企业当前的用量计算模式（`trae_model_quota_type`）、是否启用共享额度池（`pooling_enabled`）与额度配置粒度（`quota_granularity`），
+        可作为调用 `setUserUsageQuota` 前的前置查询。
+
+        所需权限：`quota:read`。
+
+        **注意事项**
+        - `emails` 与 `user_ids` 至少传入一个，可同时传入；系统解析后对重复成员去重，去重后单次最多 50 个成员。
+        - 未查询到或不属于当前企业的成员标识会出现在 `not_found_users` 中。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryUserUsageQuotaRequest'
+            example:
+              emails: ['john@example.com', 'alice@example.com']
+              user_ids: ['123456']
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryUserUsageQuotaResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  trae_model_quota_type: price
+                  pooling_enabled: true
+                  quota_granularity: all
+                  users:
+                    - email: john@example.com
+                      user_id: '123456'
+                      basic_quota: 20
+                      total_excess_quota: 5000
+                      trae_model_excess_quota: []
+                      custom_model_excess_quota:
+                        - name: Enterprise-GPT
+                          token_quota: 10000000
+                  not_found_users: ['alice@example.com']
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /openapi/v1/statistics/user-model-usage:
+    post:
+      operationId: getUserModelUsage
+      tags: [Usage]
+      summary: 查询成员在各个模型中的用量
+      x-trae-permission: statistics:read
+      description: |
+        查询指定时间范围内，指定成员在各个模型中的 Token 用量和扣费金额（按模型汇总）。
+
+        所需权限：`statistics:read`。
+
+        **注意事项**
+        - 时间范围为 Unix 秒时间戳，时间跨度最长为 180 天。
+        - `user_ids` 与 `emails` 至少传入一个。系统分别对 ID 和邮箱去重；去重后两个数组元素总数不得超过 100。
+          同一成员同时通过 ID 和邮箱传入时按两个元素计数，但响应中该成员只返回一次。
+        - `amount` 仅统计 TRAE 内置模型的金额；企业自定义模型的金额字段皆返回 `0.000000`。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetUserModelUsageRequest'
+            example:
+              start_time: 1780000000
+              end_time: 1780600000
+              user_ids: ['123456']
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetUserModelUsageResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - user_id: '123456'
+                      email: alice@example.com
+                      account_type: 1
+                      model_usage:
+                        - model_name: model-a
+                          model_type: Chat
+                          model_source: Trae
+                          usage:
+                            input_tokens: 120000
+                            output_tokens: 34000
+                          amount:
+                            basic_amount: '12.500000'
+                            pay_go_amount: '3.200000'
+                            total_amount: '15.700000'
+                            currency: CNY
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /openapi/v1/statistics/user_usage_detail:
+    post:
+      operationId: listUserUsageDetails
+      tags: [Usage]
+      summary: 按成员查询用量明细
+      x-trae-permission: statistics:read
+      description: |
+        按成员返回模型调用的用量明细（分页），每条明细附带用量发生时成员的直属部门。
+
+        所需权限：`statistics:read`。
+
+        **注意事项**
+        - 时间范围为 Unix 秒时间戳，时间跨度最长为 180 天。
+        - `user_ids` 与 `emails` 至少传入一个。系统分别对 ID 和邮箱去重；去重后两个数组元素总数不得超过 100。
+          同一成员同时通过 ID 和邮箱传入时按两个元素计数，但响应中该成员只返回一次。
+        - 部门归属在聚合与分页前计算。成员在统计周期内发生部门变更时，变更前后的用量会拆分为不同明细项。
+        - 分页参数 `page`/`page_size` 位于请求体中。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListUserUsageDetailsRequest'
+            example:
+              start_time: 1780000000
+              end_time: 1780600000
+              user_ids: ['123456']
+              page: 1
+              page_size: 100
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListUserUsageDetailsResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - start_time: 1780012345
+                      user_id: '123456'
+                      email: alice@example.com
+                      account_type: 1
+                      client: ide
+                      model_name: model-a
+                      model_type: Chat
+                      model_source: Trae
+                      session_id: sess_001
+                      usage:
+                        prompt_tokens: 12000
+                        completion_tokens: 3000
+                        total_tokens: 15000
+                        cache_creation_input_tokens: 0
+                        cache_read_input_tokens: 2000
+                      total_cost: '1.250000'
+                      total_cost_currency: CNY
+                      consumption_source: mixed
+                      model_call_count: 3
+                      scene: Chat
+                      departments:
+                        - department_id: '20001'
+                          name: 研发一部
+                          full_path: 示例企业/研发一部
+                  pagination:
+                    page: 1
+                    page_size: 100
+                    total: 1
+                    total_pages: 1
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /openapi/v1/statistics/session_usage_detail:
+    post:
+      operationId: listSessionUsageDetails
+      tags: [Usage]
+      summary: 按会话 ID 查询用量明细
+      x-trae-permission: statistics:read
+      description: |
+        按会话 ID 查询指定会话的用量明细，每条明细附带用量发生时成员的直属部门。
+
+        所需权限：`statistics:read`。
+
+        **注意事项**
+        - 返回与指定 Session ID 匹配的 TRAE 内置模型和企业自定义模型的用量明细，模型来源以 `model_source` 为准。
+        - 单次请求最多 100 个 Session ID，系统自动去重。
+        - 会话 ID 可在 TRAE 企业版控制台 **用量管理** > **用量明细** 中查看。
+        - 文档未说明分页，响应 `data` 仅包含 `items`（无 `pagination`）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListSessionUsageDetailsRequest'
+            example:
+              session_ids: ['6a43b324xxxxd71ed71f9e19']
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSessionUsageDetailsResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - start_time: 1780012345
+                      user_id: '123456'
+                      email: alice@example.com
+                      account_type: 1
+                      client: ide
+                      model_name: model-a
+                      model_type: Chat
+                      model_source: Trae
+                      session_id: 6a43b324xxxxd71ed71f9e19
+                      usage:
+                        prompt_tokens: 8000
+                        completion_tokens: 2000
+                        total_tokens: 10000
+                        cache_creation_input_tokens: 0
+                        cache_read_input_tokens: 1000
+                      total_cost: '0.800000'
+                      total_cost_currency: CNY
+                      consumption_source: mixed
+                      model_call_count: 2
+                      scene: Chat
+                      departments:
+                        - department_id: '20001'
+                          name: 研发一部
+                          full_path: 示例企业/研发一部
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /openapi/v1/statistics/department-model-usage:
+    post:
+      operationId: getDepartmentModelUsage
+      tags: [Usage]
+      summary: 查询部门在各个模型中的用量
+      x-trae-permission: statistics:read
+      description: |
+        查询指定时间范围内，指定部门在各个模型中的 Token 用量和扣费金额（按模型汇总），适用于核算部门成本、分析模型使用结构等场景。
+
+        所需权限：`statistics:read`。
+
+        **注意事项**
+        - 时间范围为 Unix 秒时间戳，时间跨度最长为 180 天。
+        - `department_ids` 为 1 到 100 个部门 ID。
+        - `include_subtree` 为 `true`、`null` 或省略时包含目标部门所有后代部门的数据；`false` 仅包含目标部门。
+        - 成员在查询期内调整过部门时，其用量按发生时的部门归属拆分统计。
+        - `amount` 仅统计 TRAE 内置模型（`model_source` 为 `Trae`）的用量金额。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetDepartmentModelUsageRequest'
+            example:
+              start_time: 1780000000
+              end_time: 1780600000
+              department_ids: ['20001']
+              include_subtree: true
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetDepartmentModelUsageResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - department_id: '20001'
+                      department_name: 研发一部
+                      full_path: 示例企业/研发一部
+                      model_usage:
+                        - model_name: model-a
+                          model_type: Chat
+                          model_source: Trae
+                          usage:
+                            input_tokens: 900000
+                            output_tokens: 210000
+                          amount:
+                            basic_amount: '88.000000'
+                            pay_go_amount: '12.000000'
+                            total_amount: '100.000000'
+                            currency: CNY
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+
+components:
+  schemas:
+    # ---------- Shared quota schemas ----------
+    QuotaTraeModelQuotaType:
+      type: string
+      description: |
+        企业当前对 TRAE 内置模型采用的用量计算模式：
+        - `token`：按 Token 计，仅对旧企业版套餐有效。
+        - `price`：按金额计（单位：元），仅对新企业版套餐有效。
+      enum: [token, price]
+    QuotaGranularity:
+      type: string
+      description: |
+        企业当前的额度配置粒度：
+        - `all`：为全部模型设置一个总额度。
+        - `per_model`：为每个模型单独设置额度。
+      enum: [all, per_model]
+    QuotaTraeModelExcessQuota:
+      type: object
+      description: 成员在单个 TRAE 内置模型中的超额会话额度。
+      required: [name, quota]
+      properties:
+        name:
+          type: string
+          description: TRAE 内置模型的展示名，区分大小写，须与模型列表中的名称完全一致。
+        quota:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9999999998
+          description: |
+            成员在该 TRAE 内置模型中可用的超额会话额度。旧企业版套餐单位为 Token，新企业版套餐单位为元。
+            取值范围 [0, 9999999998]，`0` 表示不设置限额（不限制）。
+    QuotaCustomModelExcessQuota:
+      type: object
+      description: 成员在单个企业内置（自定义）模型中的可用额度。
+      required: [name, token_quota]
+      properties:
+        name:
+          type: string
+          description: 企业内置模型的展示名，区分大小写，须与模型列表中的名称完全一致。
+        token_quota:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9999999998
+          description: 成员在该企业内置模型中可用的额度，单位为 Token。取值范围 [0, 9999999998]，`0` 表示不设置限额（不限制）。
+    QuotaUserUsageQuota:
+      type: object
+      description: 单个成员的个人用量限额配置。字段含义同"设置成员的个人用量限额"接口的请求参数。
+      properties:
+        email:
+          type: string
+          description: 成员的邮箱。
+        user_id:
+          type: string
+          description: 成员的用户 ID。
+        basic_quota:
+          type: integer
+          format: int64
+          description: 成员可用的基础会话额度（来自共享额度池）。`0` 表示不设置限额。
+        total_excess_quota:
+          type: integer
+          format: int64
+          description: 成员使用 TRAE 内置模型时的全部模型总超额会话额度（`quota_granularity` 为 `all` 时有效）。`0` 表示不设置限额。
+        trae_model_excess_quota:
+          type: array
+          description: 各 TRAE 内置模型的超额会话额度（`quota_granularity` 为 `per_model` 时有效）。
+          items:
+            $ref: '#/components/schemas/QuotaTraeModelExcessQuota'
+        custom_model_excess_quota:
+          type: array
+          description: 各企业内置模型的额度（单位 Token）。
+          items:
+            $ref: '#/components/schemas/QuotaCustomModelExcessQuota'
+
+    # ---------- setUserUsageQuota ----------
+    SetUserUsageQuotaRequest:
+      type: object
+      description: |
+        `emails` 与 `user_ids` 至少传入一个（去重后最多 50 个成员）；`basic_quota`、`total_excess_quota`、`trae_model_excess_quota`、
+        `custom_model_excess_quota` 至少传入一个；`total_excess_quota` 与 `trae_model_excess_quota` 互斥。
+      required: [trae_model_quota_type]
+      properties:
+        emails:
+          type: array
+          description: 条件必填。目标成员的邮箱列表，与 `user_ids` 至少传入一个。可通过"获取成员列表"接口获取。
+          items:
+            type: string
+        user_ids:
+          type: array
+          description: 条件必填。目标成员的 ID 列表，与 `emails` 至少传入一个。可通过"获取成员列表"接口获取。
+          items:
+            type: string
+        trae_model_quota_type:
+          $ref: '#/components/schemas/QuotaTraeModelQuotaType'
+        basic_quota:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            成员可用的基础会话额度。取值范围 [0, 企业整体限额]，`0` 表示不设置限额。
+            该额度来自共享额度池，仅对旗舰版套餐和 TRAE 内置模型生效；企业未开启共享额度池时传入将返回 60101。
+        total_excess_quota:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9999999998
+          description: |
+            成员使用 TRAE 内置模型时可用的全部模型总超额会话额度。取值范围 [0, 9999999998]，`0` 表示不设置限额。
+            仅当 `quota_granularity` 为 `all` 时有效；与 `trae_model_excess_quota` 互斥。
+        trae_model_excess_quota:
+          type: array
+          description: |
+            成员使用 TRAE 内置模型时，指定单个模型可用的超额会话额度。仅当 `quota_granularity` 为 `per_model` 时有效；
+            与 `total_excess_quota` 互斥；模型名不得重复。
+          items:
+            $ref: '#/components/schemas/QuotaTraeModelExcessQuota'
+        custom_model_excess_quota:
+          type: array
+          description: 成员使用企业内置模型时可用的额度，生效与否不受 `quota_granularity` 限制；模型名不得重复。
+          items:
+            $ref: '#/components/schemas/QuotaCustomModelExcessQuota'
+    SetUserUsageQuotaData:
+      type: object
+      nullable: true
+      description: 全部成员更新成功时为 null；仅部分成员更新成功（`code` 60110）时返回以下字段。
+      properties:
+        succeeded_users:
+          type: array
+          description: 个人用量限额更新成功的成员的用户 ID 列表。
+          items:
+            type: string
+        failed_users:
+          type: array
+          description: 个人用量限额更新失败的成员的用户 ID 列表。
+          items:
+            type: string
+        error_detail:
+          type: string
+          description: 错误说明。
+    SetUserUsageQuotaResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码。0 为全部成功；60110 为部分成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/SetUserUsageQuotaData'
+
+    # ---------- queryUserUsageQuota ----------
+    QueryUserUsageQuotaRequest:
+      type: object
+      description: '`emails` 与 `user_ids` 至少传入一个；去重后单次最多 50 个成员。'
+      properties:
+        emails:
+          type: array
+          description: 条件必填。目标成员的邮箱列表，与 `user_ids` 至少传入一个。
+          items:
+            type: string
+        user_ids:
+          type: array
+          description: 条件必填。目标成员的 ID 列表，与 `emails` 至少传入一个。
+          items:
+            type: string
+    QueryUserUsageQuotaData:
+      type: object
+      properties:
+        trae_model_quota_type:
+          $ref: '#/components/schemas/QuotaTraeModelQuotaType'
+        pooling_enabled:
+          type: boolean
+          description: 企业当前是否已启用"共享额度池（池化）"功能。该功能仅对新旗舰版套餐和 TRAE 内置模型生效。
+        quota_granularity:
+          $ref: '#/components/schemas/QuotaGranularity'
+        users:
+          type: array
+          description: 已查询到的成员用量限额信息。
+          items:
+            $ref: '#/components/schemas/QuotaUserUsageQuota'
+        not_found_users:
+          type: array
+          description: 未查询到或不属于当前企业的成员标识（邮箱或用户 ID，按传入值返回）。
+          items:
+            type: string
+    QueryUserUsageQuotaResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/QueryUserUsageQuotaData'
+
+    # ---------- Shared usage schemas ----------
+    UsageAccountType:
+      type: integer
+      format: int32
+      description: |
+        成员的账号类型：
+        - `1`：全端账号
+        - `2`：Work 专属账号
+      enum: [1, 2]
+    UsageModelType:
+      type: string
+      description: |
+        产生用量的模型功能类型：
+        - `Chat`：AI 问答
+        - `CUE`：代码补全
+      enum: [Chat, CUE]
+    UsageModelSource:
+      type: string
+      description: |
+        模型来源：
+        - `Trae`：TRAE 内置模型
+        - `Custom`：企业自定义模型
+      enum: [Trae, Custom]
+    UsageCurrency:
+      type: string
+      description: |
+        扣费金额的币种：
+        - `CNY`：人民币
+        - `USD`：美金
+      enum: [CNY, USD]
+    UsageTokenSummary:
+      type: object
+      description: Token 用量汇总信息。
+      properties:
+        input_tokens:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 输入 Token 消耗总数。
+        output_tokens:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 输出 Token 消耗总数。
+    UsageAmount:
+      type: object
+      description: |
+        折算后的实际扣费金额。仅统计 TRAE 内置模型的金额；企业自定义模型的金额字段返回 `0.000000`。
+        金额均为十进制字符串，固定保留 6 位小数，例如 `1.500000`。
+      properties:
+        basic_amount:
+          type: string
+          description: 折算后，所使用的基础会话额度对应的金额消耗。
+          example: '1.500000'
+        pay_go_amount:
+          type: string
+          description: 折算后的按量计费消耗金额。
+          example: '1.500000'
+        total_amount:
+          type: string
+          description: 折算后的总消耗金额，即 `basic_amount` 与 `pay_go_amount` 之和。
+          example: '3.000000'
+        currency:
+          $ref: '#/components/schemas/UsageCurrency'
+    UsageModelUsage:
+      type: object
+      description: 按模型汇总的用量信息。
+      properties:
+        model_name:
+          type: string
+          description: 产生用量的模型的展示名，取值随模型配置变化。
+        model_type:
+          $ref: '#/components/schemas/UsageModelType'
+        model_source:
+          $ref: '#/components/schemas/UsageModelSource'
+        usage:
+          $ref: '#/components/schemas/UsageTokenSummary'
+        amount:
+          $ref: '#/components/schemas/UsageAmount'
+    UsageTokenDetail:
+      type: object
+      description: Token 用量明细。
+      properties:
+        prompt_tokens:
+          type: integer
+          format: int64
+          description: 输入 Token 消耗数量。
+        completion_tokens:
+          type: integer
+          format: int64
+          description: 输出 Token 消耗数量。
+        total_tokens:
+          type: integer
+          format: int64
+          description: Token 消耗总数。
+        cache_creation_input_tokens:
+          type: integer
+          format: int64
+          description: 缓存创建输入 Token 数，可为 0。
+        cache_read_input_tokens:
+          type: integer
+          format: int64
+          description: 缓存读取输入 Token 数，可为 0。
+    UsageDetailDepartment:
+      type: object
+      description: 用量发生时成员的直属部门。
+      properties:
+        department_id:
+          type: string
+          description: 用量发生时成员直属部门的真实 ID。
+        name:
+          type: string
+          description: 部门名称（查询时的当前名称，随改名变化）。部门已删除时为空字符串。
+        full_path:
+          type: string
+          description: 部门的完整归属路径（查询时的当前路径，随移动变化）。部门已删除时为空字符串。
+    UsageDetailItem:
+      type: object
+      description: 一条模型调用用量明细（按成员或按会话聚合）。
+      properties:
+        start_time:
+          type: integer
+          format: int64
+          description: 用量记录的开始时间，Unix 秒时间戳。
+        user_id:
+          type: string
+          description: 成员的 ID（按会话查询时为发起该会话的成员）。
+        email:
+          type: string
+          description: 成员的邮箱。
+        account_type:
+          $ref: '#/components/schemas/UsageAccountType'
+        client:
+          type: string
+          description: |
+            产生用量的客户端：
+            - `ide`：TRAE
+            - `plugin`：TRAE Plugin
+            - `cli`：TRAE CLI
+            - `solo_desktop_code` / `solo_desktop_work` / `solo_desktop_design`：TraeWork 桌面版的 Code / Work / Design 模式
+            - `solo_web_code` / `solo_web_work` / `solo_web_design`：TraeWork 网页版的 Code / Work / Design 模式
+            - `solo_mobile_code` / `solo_mobile_work`：TRAE 移动端的 Code / Work 模式
+          enum:
+            - ide
+            - plugin
+            - cli
+            - solo_desktop_code
+            - solo_desktop_work
+            - solo_desktop_design
+            - solo_web_code
+            - solo_web_work
+            - solo_web_design
+            - solo_mobile_code
+            - solo_mobile_work
+        model_name:
+          type: string
+          description: 产生用量的模型的展示名，取值随模型配置变化。
+        model_type:
+          $ref: '#/components/schemas/UsageModelType'
+        model_source:
+          $ref: '#/components/schemas/UsageModelSource'
+        session_id:
+          type: string
+          description: 产生用量的会话的 ID。无会话信息时返回空字符串。
+        usage:
+          $ref: '#/components/schemas/UsageTokenDetail'
+        total_cost:
+          type: string
+          description: |
+            折算后的实际扣费金额，十进制字符串，固定保留 6 位小数（如 `1.500000`）。
+            仅统计 TRAE 内置模型；企业自定义模型返回 `-`。
+          example: '1.250000'
+        total_cost_currency:
+          $ref: '#/components/schemas/UsageCurrency'
+        consumption_source:
+          type: string
+          description: |
+            Token 或金额的消耗来源：
+            - `basic`：基础会话额度
+            - `pay_go`：按量计费（包含加量包）
+            - `mixed`：基础会话额度和按量计费混合消耗
+            - `enterprise_builtin`：企业自定义模型
+          enum: [basic, pay_go, mixed, enterprise_builtin]
+        model_call_count:
+          type: integer
+          format: int64
+          description: 聚合后的模型调用次数（按成员接口按成员聚合，按会话接口按会话聚合）。
+        scene:
+          type: string
+          description: |
+            产生用量的场景：
+            - `Chat`：AI 问答
+            - `CUE`：代码补全
+          enum: [Chat, CUE]
+        departments:
+          type: array
+          description: 用量发生时成员的直属部门。当时无显式部门归属时归入企业根部门；无法确定归属时为 `[]`。
+          items:
+            $ref: '#/components/schemas/UsageDetailDepartment'
+
+    # ---------- getUserModelUsage ----------
+    GetUserModelUsageRequest:
+      type: object
+      description: '`user_ids` 与 `emails` 至少传入一个；去重后两数组元素总数不超过 100。时间跨度最长 180 天。'
+      required: [start_time, end_time]
+      properties:
+        start_time:
+          type: integer
+          format: int64
+          description: 查询开始时间，Unix 秒时间戳。
+        end_time:
+          type: integer
+          format: int64
+          description: 查询结束时间，Unix 秒时间戳。
+        user_ids:
+          type: array
+          description: 条件必填。目标成员的 ID 列表，与 `emails` 至少传一个。文档类型为"string[] 或 int[]"，此处按字符串建模。
+          items:
+            type: string
+        emails:
+          type: array
+          description: 条件必填。目标成员的邮箱列表，与 `user_ids` 至少传一个。
+          items:
+            type: string
+    UsageUserModelUsageItem:
+      type: object
+      description: 成员维度的模型用量汇总。
+      properties:
+        user_id:
+          type: string
+          description: 成员的用户 ID。
+        email:
+          type: string
+          description: 成员的邮箱。
+        account_type:
+          $ref: '#/components/schemas/UsageAccountType'
+        model_usage:
+          type: array
+          description: 成员的用量信息，按模型汇总。
+          items:
+            $ref: '#/components/schemas/UsageModelUsage'
+    GetUserModelUsageData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 成员维度的结果列表。
+          items:
+            $ref: '#/components/schemas/UsageUserModelUsageItem'
+    GetUserModelUsageResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/GetUserModelUsageData'
+
+    # ---------- listUserUsageDetails ----------
+    ListUserUsageDetailsRequest:
+      type: object
+      description: '`user_ids` 与 `emails` 至少传入一个；去重后两数组元素总数不超过 100。时间跨度最长 180 天。'
+      required: [start_time, end_time]
+      properties:
+        start_time:
+          type: integer
+          format: int64
+          description: 查询开始时间，Unix 秒时间戳。
+        end_time:
+          type: integer
+          format: int64
+          description: 查询结束时间，Unix 秒时间戳。
+        user_ids:
+          type: array
+          description: 条件必填。目标成员的 ID 列表，与 `emails` 至少传入一个。
+          items:
+            type: string
+        emails:
+          type: array
+          description: 条件必填。目标成员的邮箱列表，与 `user_ids` 至少传入一个。
+          items:
+            type: string
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+          default: 1
+          description: 需返回的页码，从 1 开始。
+        page_size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 500
+          default: 100
+          description: 每页返回的数量。取值范围 [1, 500]。
+    ListUserUsageDetailsData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 用量明细列表。
+          items:
+            $ref: '#/components/schemas/UsageDetailItem'
+        pagination:
+          $ref: '#/components/schemas/TraePagination'
+    ListUserUsageDetailsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/ListUserUsageDetailsData'
+
+    # ---------- listSessionUsageDetails ----------
+    ListSessionUsageDetailsRequest:
+      type: object
+      required: [session_ids]
+      properties:
+        session_ids:
+          type: array
+          description: 待查询用量明细的会话 ID，最多 100 个，系统自动去重。可在控制台 **用量管理** > **用量明细** 中查看。
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+    ListSessionUsageDetailsData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 会话维度的用量明细列表。
+          items:
+            $ref: '#/components/schemas/UsageDetailItem'
+    ListSessionUsageDetailsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/ListSessionUsageDetailsData'
+
+    # ---------- getDepartmentModelUsage ----------
+    GetDepartmentModelUsageRequest:
+      type: object
+      required: [start_time, end_time, department_ids]
+      properties:
+        start_time:
+          type: integer
+          format: int64
+          description: 开始时间，Unix 秒级时间戳。时间跨度最长 180 天。
+        end_time:
+          type: integer
+          format: int64
+          description: 结束时间，Unix 秒级时间戳。
+        department_ids:
+          type: array
+          description: 目标部门的 ID 列表，1 到 100 个。可通过"获取单个父部门的子部门"或"按关键词搜索部门"接口获取。
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+        include_subtree:
+          type: boolean
+          nullable: true
+          default: true
+          description: 是否包含目标部门所有后代部门的数据。`true` / `null` / 省略：包含；`false`：仅目标部门。
+    UsageDepartmentModelUsageItem:
+      type: object
+      description: 部门维度的模型用量汇总。
+      properties:
+        department_id:
+          type: string
+          description: 部门的 ID，以十进制字符串返回。
+        department_name:
+          type: string
+          description: 部门的名称。
+        full_path:
+          type: string
+          description: 部门的完整路径，各级部门名称以 `/` 分隔。
+        model_usage:
+          type: array
+          description: 部门的用量信息，按模型汇总。
+          items:
+            $ref: '#/components/schemas/UsageModelUsage'
+    GetDepartmentModelUsageData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 部门维度的结果列表。
+          items:
+            $ref: '#/components/schemas/UsageDepartmentModelUsageItem'
+    GetDepartmentModelUsageResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/GetDepartmentModelUsageData'

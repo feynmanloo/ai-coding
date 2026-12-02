@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "autosdk.cli": {
+      "version": "0.34.6",
+      "commands": [
+        "autosdk"
+      ],
+      "rollForward": false
+    }
+  }
+}

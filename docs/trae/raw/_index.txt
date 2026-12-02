@@ -1,0 +1,37 @@
+
+- [人员管理/添加成员](https://docs.trae.cn/enterprise_add-members.md): 该文档主要围绕创建成员这一主题，内容简洁直接，旨在阐述如何进行成员创建相关事宜。
+- [人员管理/邀请成员](https://docs.trae.cn/enterprise_invite-members.md): 此文档详细介绍了邀请成员加入企业的操作，涵盖所需权限、请求方式、地址、请求体、响应参数等内容，还给出了请求与响应示例，同时提醒邀请操作会发邮件且需注意风险。
+- [人员管理/更新成员信息](https://docs.trae.cn/enterprise_update-members.md): 该文档介绍了更新成员接口，可批量修改成员名称、角色和部门归属。说明了所需权限、请求方式、地址及注意事项、使用限制等。详细阐述了请求体和响应参数，并给出请求与响应示例，适用于成员资料维护、角色调整等场景。
+- [人员管理/重置成员的账号密码](https://docs.trae.cn/enterprise_reset-passwords-for-members.md): 该文档聚焦于重置成员账号密码，且涉及批量操作。主要讲述了如何对成员账号密码进行重置，特别是批量重置的相关内容，能帮助相关人员高效处理账号密码重置事务，节省时间与精力，确保账号安全管理有序进行。
+- [人员管理/获取成员列表](https://docs.trae.cn/enterprise_get-user-list.md): 该文档介绍了获取企业成员列表的相关内容，包括所需权限、请求说明、参数及示例。所需权限为`users:read`，请求方式为GET，介绍了请求和响应参数，如页数、每页数量、成员信息及分页信息等，并给出了请求与响应示例。
+- [人员管理/批量获取成员信息](https://docs.trae.cn/enterprise_batch-get-member-information.md): 该文档介绍了批量获取企业成员信息的功能。能通过成员ID、邮箱或两者组合精确查询成员，可用于批量读取、缓存同步及成员存在性检查，方便高效地获取企业成员相关信息。
+- [人员管理/删除成员](https://docs.trae.cn/enterprise_delete-members.md): 该文档介绍了将指定成员从企业中删除的操作，包括所需权限、请求方式、参数及示例等内容。所需权限为`users:delete`，请求地址有特定格式，详细说明了请求参数和响应参数，还给出了请求和响应示例，帮助用户了解如何进行删除成员操作。
+- [数据分析/获取活跃成员数](https://docs.trae.cn/enterprise_get-active-members.md): 该文档介绍了获取企业在指定时间范围内各客户端活跃成员数的方法。说明了所需权限、请求方式、参数及响应内容，包含开始日期、结束日期、时区等请求参数，以及所有客户端去重后的活跃成员总数等响应参数，并给出了请求和响应示例。
+- [数据分析/获取企业的 AI 使用数据](https://docs.trae.cn/enterprise_get-ai-usage-statistics-for-the-enterprise.md): 该文档介绍了获取企业指定时间范围内AI使用数据的相关内容，包括所需权限、请求方式、地址、参数，以及响应参数，还给出了请求和响应示例，帮助用户了解如何获取企业整体的AI使用数据，如AI生成代码占比、贡献率等具体指标。
+- [数据分析/获取部门的 AI 使用数据](https://docs.trae.cn/enterprise_get-ai-usage-statistics-for-specified-departments.md): 该文档介绍了获取部门AI使用指标的接口，包括所需权限、请求方式、地址及注意事项等。阐述了使用限制，详细说明了请求体和响应参数，并给出请求与响应示例，适用于按部门查看AI使用情况、分析用量趋势及生成运营报表等场景。
+- [数据分析/获取成员的 AI 使用数据](https://docs.trae.cn/enterprise_get-ai-usage-statistics-for-members.md): 该文档介绍了获取指定时间范围内指定成员AI使用数据的方法。说明了所需权限、请求方式、地址及请求体参数，包括开始日期、结束日期、时区、成员ID或邮箱等。还阐述了响应参数，如成员ID、邮箱及各项AI使用数据指标，并给出了请求与响应示例。
+- [数据分析/获取企业的 MCP 使用排行](https://docs.trae.cn/enterprise_get-mcp-usage-ranking-for-the-enterprise.md): 该文档介绍了获取企业整体MCP使用排行的方法，包括所需权限、请求方式、参数及示例。可在指定时间范围内，通过特定请求获取MCP使用排行列表，详细说明了请求与响应参数格式，助力用户了解如何获取企业MCP使用排行情况。
+- [数据分析/获取部门的 MCP 使用排行](https://docs.trae.cn/enterprise_get-mcp-usage-ranking-for-specified-department.md): 该文档介绍了获取部门MCP使用排行的接口，适用于分析部门MCP使用情况。说明了所需权限、请求方式、地址及注意事项，详细阐述了请求体参数、响应参数，还给出了请求和响应示例，包括参数格式、调用次数排序规则等内容。
+- [数据分析/获取成员的 MCP 使用排行](https://docs.trae.cn/enterprise_get-mcp-usage-ranking-for-members.md): 该文档介绍了获取指定时间范围内指定成员MCP使用排行的相关内容。包括所需权限、请求方式、地址、请求体参数及格式，还有响应参数详情，并给出了请求与响应示例，帮助用户了解如何获取成员的MCP使用排行信息。
+- [日志管理/获取管理员操作日志](https://docs.trae.cn/enterprise_get-admin-logs.md): 该文档介绍了获取企业管理员操作日志的接口。可获取指定时间范围内的操作日志，响应数据为分页格式。详细说明了所需权限、请求方式、参数、响应参数及示例，还提供了操作类型参考表，帮助用户了解不同操作类型的含义。
+- [日志管理/获取 OpenAPI 调用日志](https://docs.trae.cn/enterprise_get-openapi-logs.md): 该文档介绍了获取企业OpenAPI调用日志的接口，可获取指定时间范围内的日志，响应数据为分页格式。详细说明了所需权限、请求地址、参数及示例，包括请求参数如开始时间、结束时间等，响应参数如日志列表和分页信息等，为开发者提供了清晰的操作指南。
+- [用量管理/设置成员的个人用量限额](https://docs.trae.cn/enterprise_set-usage-limits-for-members.md): 该文档聚焦于设置用量限额，详细介绍了所需权限等相关内容，为用户提供关于用量限额设置方面的指导与说明，有助于用户了解操作前提和要求。
+- [用量管理/查询成员的个人用量限额](https://docs.trae.cn/enterprise_query-usage-limits-for-members.md): 该文档主要介绍了查询成员用量限额的相关内容，可帮助用户了解如何查询指定成员当前的用量限额，为相关操作提供指引。
+- [用量管理/查询成员在各个模型中的用量](https://docs.trae.cn/enterprise_get-model-usage-for-members.md): 该文档介绍了查询指定成员模型Token使用量的相关内容，包括请求方式、地址、请求体参数及响应参数，还给出了请求和响应示例，方便开发者了解如何获取成员模型使用消耗数据。
+- [概览](https://docs.trae.cn/enterprise_trae-cn-enterprise-api.md): TRAE企业版OpenAPI为企业管理员提供标准化HTTP接口，用于集成人员管理、数据分析与日志管理能力。介绍了套餐要求为旗舰版，涵盖成员管理、使用数据统计、审计与日志等功能模块，还说明了调用流程、请求地址及频率限制等内容。
+- [鉴权](https://docs.trae.cn/enterprise_authentication.md): 本文详细介绍了TRAE企业版的API鉴权方式，包括创建应用凭据获取app_id和app_secret，通过特定请求获取访问令牌，使用令牌调用API以及令牌过期后的处理方法，为使用TRAE企业版API提供了全面鉴权指导。
+- [通用响应格式](https://docs.trae.cn/enterprise_general-response-schema.md): 介绍TRAE企业版接口的通用响应格式，包含成功响应、分页响应、错误响应的JSON示例，以及响应中通用参数的说明，如code、message、request_id、data的类型和作用，方便开发者了解接口响应规范。
+- [错误码](https://docs.trae.cn/enterprise_error-codes.md): 该文档主要介绍了TRAE企业版接口可能返回的错误码，包含成功码0，以及鉴权失败、令牌问题、服务端错误、参数无效、邮箱席位用户权限相关等多种错误码及其描述。
+- [用量管理/按成员查询用量明细](https://docs.trae.cn/enterprise_query-usage-details-by-member.md): 该文档介绍了按成员查询用量明细的相关内容，包括所需权限、请求说明、参数详情（请求与响应）及示例。可通过特定请求方式和地址获取企业成员列表，响应为分页格式，详细说明了各参数含义及示例，助于了解如何获取成员信息及进行分页操作。
+- [用量管理/按会话 ID 查询用量明细](https://docs.trae.cn/enterprise_query-usage-details-by-session-id.md): 该文档介绍了获取企业成员列表的相关内容，包括所需权限、请求方式、地址、参数，以及响应参数。详细说明了成员列表中各字段含义及分页信息参数，还给出了请求示例与响应示例，帮助开发者按要求获取企业成员列表数据。
+- [用量管理/查询部门在各个模型中的用量](https://docs.trae.cn/enterprise_query-usage-details-by-department.md): 该文档介绍了按部门获取模型用量和费用信息的接口。说明了所需权限、请求方式、地址及注意事项、使用限制等。详细列举了请求体和响应参数，并给出请求与响应示例，适用于核算部门成本、分析模型使用结构等场景。
+- [部门管理/为父部门创建子部门](https://docs.trae.cn/enterprise_create-a-department.md): 该文档详细介绍了创建部门的相关信息，包括所需权限、请求说明、注意事项、使用限制、请求体、响应参数等内容，并给出了请求示例和响应示例，为用户创建部门提供了全面的指导。
+- [部门管理/批量创建部门](https://docs.trae.cn/enterprise_batch-create-departments.md): 此文档介绍了批量创建部门的功能，包括所需权限、请求方式、地址及参数等。说明了单次最多创建100个部门，每个条目父部门须提前存在等注意事项，还给出请求与响应示例，以及错误与边界行为的相关信息，帮助用户准确进行批量部门创建操作。
+- [部门管理/更新单个部门的信息](https://docs.trae.cn/enterprise_update-a-department.md): 该文档介绍了更新部门的相关信息，包括所需权限、请求说明、注意事项、使用限制等。详细说明了请求方式、地址、请求头要求，以及请求体和响应参数的具体内容，并给出了请求示例和响应示例，帮助用户了解如何进行部门更新操作。
+- [部门管理/获取单个部门的信息](https://docs.trae.cn/enterprise_get-information-for-a-specified-department.md): 该文档介绍了获取单个部门信息的接口，包括所需权限、请求说明、注意事项、使用限制、请求参数和响应参数等内容。适用于展示部门详情、编辑部门前校验数据或获取最新版本号，还给出了请求示例和响应示例。
+- [部门管理/批量获取多个部门的信息](https://docs.trae.cn/enterprise_batch-get-information-for-multiple-departments.md): 该文档介绍了批量获取部门信息的功能，包括所需权限、请求方式、地址、参数等，说明了注意事项，如部门ID必填及格式要求等，还给出请求与响应示例，以及错误与边界行为的说明，帮助用户按部门ID批量获取部门详细信息。
+- [部门管理/获取单个父部门下的子部门](https://docs.trae.cn/enterprise_get-the-subdepartments-for-a-specified-parent-department.md): 该文档介绍了获取指定父级部门下直接子部门列表的接口。说明了所需权限、请求方式、地址及注意事项、使用限制等。详细列举了请求与响应参数，并给出请求与响应示例，适用于浏览组织结构、展开部门树或同步局部部门数据，帮助开发者准确调用接口获取子部门信息。
+- [部门管理/按关键字搜索部门](https://docs.trae.cn/enterprise_query-department-by-keyword.md): 该文档介绍了按关键字搜索企业部门的接口，包括所需权限、请求说明、注意事项、使用限制、请求及响应参数等内容。适用于根据部门名称或完整路径快速定位部门，详细说明了接口的各项规则及使用示例。
+- [部门管理/批量删除部门](https://docs.trae.cn/enterprise_batch-delete-departments.md): 该文档介绍了批量删除部门的接口，适用于清理组织结构等场景。阐述了所需权限、请求说明、注意事项、使用限制等内容，包含请求体及响应参数的具体信息，还给出了请求示例与响应示例，帮助用户了解如何正确调用接口批量删除符合条件的部门。
+- [数据分析/按 Commit 获取 AI 贡献率](https://docs.trae.cn/enterprise_get-ai-contribution-rate-by-commit.md): 本文档是按Commit获取AI贡献率的开放接口说明，介绍了该接口调用所需的权限、请求方式地址，详细说明了请求头、请求体参数与响应参数，同时提供了请求示例，帮助开发者调用接口获取指定时间范围按提交维度统计的AI代码贡献数据。
+- [数据分析/按仓库获取 AI 贡献率](https://docs.trae.cn/enterprise_get-ai-contribution-rate-by-repository.md): 本文档介绍了按仓库维度获取指定时间范围内AI代码贡献数据的开放接口，包含接口所需权限、请求地址、请求参数、响应参数说明及调用示例，供开发者对接使用。

@@ -1,0 +1,1354 @@
+paths:
+  /openapi/v1/auth/token:
+    post:
+      operationId: createAccessToken
+      tags: [Auth]
+      summary: 获取访问令牌
+      description: |
+        使用应用凭据（`app_id`、`app_secret`）获取访问令牌 `access_token`。所有业务接口均使用 Bearer Token 鉴权，
+        需在请求头中携带 `Authorization: Bearer {access_token}`。
+
+        应用凭据在 TRAE 企业版控制台「企业配置 > 开放平台 > 应用凭据」中创建，`app_secret` 仅在创建时显示一次。
+
+        - 访问令牌默认有效期 7200 秒（2 小时）。令牌过期时业务接口返回错误码 `1002`，需重新调用本接口获取新令牌。
+        - 最佳实践：剩余有效期小于 30 分钟时即可重新获取；建议在过期前 5 分钟主动刷新。
+        - 本接口无需携带访问令牌。凭据错误时返回错误码 `1001`（鉴权失败，或 App Key 不存在）。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAccessTokenRequest' }
+            example:
+              app_id: your_app_id
+              app_secret: your_app_secret
+      responses:
+        '200':
+          description: 成功（`code` 为 0）。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateAccessTokenResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: req_abc123xyz
+                data:
+                  access_token: t-xxx
+                  expire: 7200
+                  token_type: Bearer
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /openapi/v1/users/add:
+    post:
+      operationId: addUsers
+      tags: [Users]
+      summary: 添加成员
+      description: |
+        添加一个或多个企业成员。可仅将成员信息添加至企业并保持未激活状态（`added`），也可在添加的同时直接激活（`active`）。
+        本接口**不会**发送邀请邮件；如需邮件邀请，使用「邀请成员」接口（`POST /openapi/v1/users/invite`）。
+
+        所需权限：`users:write`。
+
+        注意事项：
+        - 单次请求最多添加 100 个成员。
+        - **支持批量部分成功**：顶层 `code=0` 仅表示请求处理完成，不代表每个成员均添加成功，需根据 `data.failed_items` 判断逐项结果。
+        - 邮箱在同一企业内唯一。若邮箱已属于本企业当前成员（包括 `active`、`added`、`pending` 等状态），或属于其他企业的活跃成员，该项失败（如 `30001` 邮箱已存在）。
+        - 曾被移除（`removed`）的成员可通过本接口重新加入：系统复用原 `user_id`，按 `activate_member` 恢复为 `added` 或 `active`，并更新名称、角色和直属部门。
+        - 邮箱对应的成员账号已注销时不会自动恢复，该项返回「用户不存在」（`30007`）。
+        - 企业成员由外部身份源（包括火山引擎云身份中心）统一管理时不支持本接口（`30056`）。
+
+        相关错误码：`30001` 邮箱已存在；`30003` 可用席位不足；`30007` 用户不存在；`30019` 密码格式不合法；
+        `30056` 成员由外部身份源管理；`30069` 全端账号配额不足；`30070` Work 专属账号配额不足；`30100` 部门不存在。
+      x-trae-permission: users:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddUsersRequest' }
+            example:
+              users:
+                - email: alice@example.com
+                  user_name: Added Member
+                  role: member
+                  activate_member: false
+                - email: john@example.com
+                  user_name: Active Member
+                  role: member
+                  activate_member: true
+                  password: Aa123456!
+                  department_ids: ['20001']
+      responses:
+        '200':
+          description: 请求处理完成。逐项结果见 `data.failed_items`。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddUsersResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  success_count: 1
+                  failed_items:
+                    - index: 1
+                      email: john@example.com
+                      code: 30001
+                      message: user already exists in this tenant
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /openapi/v1/users/invite:
+    post:
+      operationId: inviteUsers
+      tags: [Users]
+      summary: 邀请成员
+      description: |
+        向一个或多个邮箱发送邀请邮件，受邀成员可以通过邮件加入企业并激活账号或席位。
+        若不希望发送邀请邮件，使用「添加成员」接口（`POST /openapi/v1/users/add`）。
+
+        所需权限：`users:write`。
+
+        注意事项：
+        - 单次请求最多邀请 20 个成员。
+        - **支持批量部分成功**：顶层 `code=0` 仅表示请求处理完成，不代表每个成员均邀请成功，需根据 `data.failed_items` 判断逐项结果。
+        - 若邮箱已属于本企业当前成员，或属于其他企业的活跃成员，该项失败。
+        - 若成员当前状态不允许再次发送邀请（例如状态为「邀请发送中」），该项失败（`30111`）。
+        - 企业成员由外部身份源（包括火山引擎云身份中心）统一管理时不支持本接口（`30056`）。
+
+        相关错误码：`30001` 邮箱已存在；`30003` 可用席位不足；`30056` 成员由外部身份源管理；`30069` 全端账号配额不足；
+        `30070` Work 专属账号配额不足；`30100` 部门不存在；`30111` 成员当前状态不允许发送邀请。
+      x-trae-permission: users:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteUsersRequest' }
+            example:
+              users:
+                - email: invitee@example.com
+                  role: member
+      responses:
+        '200':
+          description: 请求处理完成。逐项结果见 `data.failed_items`。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InviteUsersResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  success_count: 1
+                  failed_items: []
+                  warnings: [user_name_missing]
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /openapi/v1/users:
+    get:
+      operationId: listUsers
+      tags: [Users]
+      summary: 获取成员列表
+      description: |
+        分页获取企业成员列表，可按部门与账号类型过滤。响应 `data` 为分页格式 `{items, pagination}`。
+
+        所需权限：`users:read`。
+
+        相关错误码：`30100` 部门不存在；`30108` 部门管理功能未开启。
+      x-trae-permission: users:read
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - name: page_size
+          in: query
+          required: false
+          description: 每页返回的成员数量，最多 500 个。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: account_type
+          in: query
+          required: false
+          description: |
+            按账号类型筛选成员：`1` 全端账号；`2` Work 专属账号。省略则返回全部账号类型的成员。
+          schema:
+            type: integer
+            format: int32
+            enum: [1, 2]
+        - name: department_id
+          in: query
+          required: false
+          description: 目标部门的 ID，用于按部门筛选成员。
+          schema:
+            type: string
+        - name: include_subtree
+          in: query
+          required: false
+          description: |
+            是否包含目标部门的子部门的成员（`true` 包含；`false` 不包含）。仅在传入 `department_id` 时生效。
+          schema:
+            type: boolean
+            default: true
+        - name: include_removed
+          in: query
+          required: false
+          description: |
+            是否包含已移除的成员。`true`：同时返回当前仍在企业中的成员和已被移除的成员；`false`：仅返回当前仍在企业中的成员。
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: 成功（`code` 为 0）。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListUsersResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - user_id: 123456
+                      user_id_str: '123456'
+                      user_name: Alice
+                      email: alice@example.com
+                      role: member
+                      status: added
+                      join_time: 1700000000000
+                      account_type: 1
+                      departments:
+                        - department_id: '10001'
+                          name: 研发部
+                          full_path: 公司/研发部
+                  pagination:
+                    page: 1
+                    page_size: 100
+                    total: 1
+                    total_pages: 1
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateUsers
+      tags: [Users]
+      summary: 更新成员信息
+      description: |
+        批量更新成员的名称、角色或直属部门。适用于成员资料维护、角色调整等场景。
+
+        所需权限：`users:write`。
+
+        注意事项：
+        - 单次请求最多更新 20 个成员的信息。每项需至少提供一个定位参数（`user_id`/`email`）和一个待更新参数（`user_name`/`role`/`department_ids`）。
+        - **支持批量部分成功**：顶层 `code=0` 仅表示请求处理完成，不代表每个成员均更新成功，需根据 `data.failed_items` 判断逐项结果。
+        - 同一成员在同一个请求中被重复传入时，第一项会被处理，后续项会失败。
+        - 已移除或已注销的成员不能通过本接口更新。
+        - 超级管理员的角色不能通过本接口修改，其名称和直属部门仍可更新。
+        - 邮箱不属于当前企业时按未找到处理，接口不会返回该邮箱所属的其他企业信息。
+        - 企业成员由外部身份源（包括火山引擎云身份中心）统一管理时不支持本接口（`30056`）。
+
+        相关错误码：`30007` 用户不存在；`30056` 成员由外部身份源管理；`30100` 部门不存在；
+        `30114` 同时传入的 `user_id` 与 `email` 不属于同一成员，或 `email` 已发生变化。
+      x-trae-permission: users:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUsersRequest' }
+            examples:
+              byEmail:
+                summary: 仅通过邮箱定位成员
+                value:
+                  users:
+                    - email: alice@example.com
+                      user_name: Alice Zhang
+                      department_ids: ['20001']
+                    - email: john@example.com
+                      role: admin
+              byIdAndEmail:
+                summary: 同时传入 user_id 与 email（系统进行一致性校验）
+                value:
+                  users:
+                    - user_id: '10001'
+                      email: alice@example.com
+                      role: admin
+                    - user_id: '10002'
+                      email: john@example.com
+                      user_name: John Lee
+                      department_ids: []
+      responses:
+        '200':
+          description: 请求处理完成。逐项结果见 `data.failed_items`。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateUsersResponse' }
+              examples:
+                allSucceeded:
+                  summary: 全部成员更新成功
+                  value:
+                    code: 0
+                    message: success
+                    request_id: req_xxx
+                    data:
+                      success_count: 2
+                      failed_items: []
+                partiallyFailed:
+                  summary: 部分成员更新失败
+                  value:
+                    code: 0
+                    message: success
+                    request_id: req_xxx
+                    data:
+                      success_count: 1
+                      failed_items:
+                        - index: 1
+                          email: john@example.com
+                          code: 30007
+                          message: user not found in this tenant
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteUsers
+      tags: [Users]
+      summary: 删除成员
+      description: |
+        将指定成员从企业中删除。请求参数通过 JSON 请求体传递（DELETE 携带请求体）。
+
+        所需权限：`users:delete`。
+
+        注意事项：
+        - `user_ids` 与 `emails` 只需提供其中一个，各最多 100 个。`user_ids` 优先级高于 `emails`，同时传入时 `emails` 会被忽略。
+        - **支持批量部分成功**：顶层 `code=0` 仅表示请求处理完成，不代表每个成员均删除成功，需根据 `data.failed_items` 判断逐项结果。
+        - 企业成员由外部身份源（包括火山引擎云身份中心）统一管理时不支持本接口（`30056`）。
+
+        相关错误码：`30007` 用户不存在；`30014` 超级管理员不可移除；`30056` 成员由外部身份源管理。
+      x-trae-permission: users:delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteUsersRequest' }
+            example:
+              emails: [alice@example.com, john@example.com]
+      responses:
+        '200':
+          description: 请求处理完成。逐项结果见 `data.failed_items`。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeleteUsersResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  success_count: 1
+                  failed_items:
+                    - email: john@test.com
+                      code: 30007
+                      message: user not found
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /openapi/v1/users/reset_password:
+    post:
+      operationId: resetUserPasswords
+      tags: [Users]
+      summary: 重置成员的账号密码
+      description: |
+        批量重置企业成员的账号密码。
+
+        所需权限：`users:write`。
+
+        注意事项：
+        - 单次请求最多重置 100 个成员的账号密码。
+        - **支持批量部分成功**：顶层 `code=0` 仅表示请求处理完成，不代表每个成员的密码均重置成功，需根据 `data.failed_items` 判断逐项结果。
+        - 仅支持重置由 TRAE 企业账号体系管理的成员密码。超级管理员、非当前企业的成员、已注销成员、外部身份源（包括火山引擎云身份中心）托管的成员不会被修改。
+        - 同一成员在同一个请求中被重复传入时，第一项会被处理，后续项会失败。
+        - 密码重置成功后，相关成员已有的登录 Session 和 Refresh Token 将被清理，成员需使用新密码重新登录。
+
+        相关错误码：`30007` 用户不存在；`30019` 密码格式不合法；`30056` 成员由外部身份源管理；
+        `30114` 同时传入的 `user_id` 与 `email` 不属于同一成员。
+      x-trae-permission: users:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetUserPasswordsRequest' }
+            example:
+              users:
+                - email: john@example.com
+                  password: NewAa123!
+                - user_id: '123456789012345678'
+                  password: NewBb123!
+      responses:
+        '200':
+          description: 请求处理完成。逐项结果见 `data.failed_items`。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResetUserPasswordsResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: 021xxxxxxxxx
+                data:
+                  success_count: 1
+                  failed_items:
+                    - index: 1
+                      email: bob@example.com
+                      user_id: '123456'
+                      code: 30019
+                      message: password invalid
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /openapi/v1/users/batch-get:
+    post:
+      operationId: batchGetUsers
+      tags: [Users]
+      summary: 批量获取成员信息
+      description: |
+        批量获取企业成员的信息。可通过成员 ID、邮箱，或两者组合精确查询成员。适用于批量读取、缓存同步及成员存在性检查。
+
+        所需权限：`users:read`。
+
+        注意事项：
+        - `user_ids` 与 `emails` 至少传入一个。系统会分别对成员 ID 和邮箱去重；去重后两个数组的元素总数不得超过 100。
+          同一成员同时通过 ID 和邮箱传入时，仍按两个元素计数，但响应中该成员只返回一次。
+        - `items` 按固定顺序返回：先按 `user_ids` 首次出现顺序返回命中成员，再按 `emails` 首次出现顺序返回命中成员。
+        - 不属于当前企业的成员 ID 或邮箱按未找到处理，不会返回其所属的其他企业中的信息。
+        - 已注销的成员按未找到处理；曾被移除的成员会正常返回，状态为 `removed`。
+
+        说明：原文响应参数表将 `not_found_user_ids`/`not_found_emails` 列在 `items[]` 下，但响应示例中二者位于 `data` 层级；本规范按示例建模于 `data` 层级。
+      x-trae-permission: users:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BatchGetUsersRequest' }
+            example:
+              user_ids: ['123456']
+              emails: [alice@example.com, john@example.com]
+      responses:
+        '200':
+          description: 成功（`code` 为 0）。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchGetUsersResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - user_id: 123456
+                      user_id_str: '123456'
+                      user_name: Alice
+                      email: alice@example.com
+                      role: member
+                      status: active
+                      join_time: 1780000000000
+                      account_type: 1
+                      departments:
+                        - department_id: '20001'
+                          name: 研发一部
+                          full_path: 示例企业/研发中心/研发一部
+                  not_found_user_ids: []
+                  not_found_emails: [john@example.com]
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /openapi/v1/audit/admin-logs:
+    get:
+      operationId: listAdminLogs
+      tags: [Audit]
+      summary: 获取管理员操作日志
+      description: |
+        获取指定时间范围内企业管理员的操作日志。响应 `data` 为分页格式 `{items, pagination}`。
+
+        所需权限：`audit:read`。
+
+        注意事项：时间跨度（`end_time - start_time`）最大为 90 天。
+
+        操作类型参考表（`operation_type` → `operation_name`）：
+        1 `add_member` 添加成员；2 `remove_member` 删除成员；3 `modify_permission` 修改成员的权限；4 `transfer_admin` 移交超级管理员权限；
+        5 `modify_info` 修改成员的信息；6 `modify_quota` 修改成员的 Token 配额；7 `modify_company_quota` 修改企业整体 Token 限额；
+        8 `generate_invite_link` 生成邀请链接；9 `join_request` 审批成员通过链接邀请提交的加入申请；10 `member_join` 成员接受邮件邀请加入企业；
+        11 `activate_member` 激活成员；12 `login` 登录 TRAE；13 `logout` 登出 TRAE；14 `export_ide` 导出 TRAE 相关的数据；
+        15 `privacy_mode` 隐私模式相关操作；16 `quota_modify` 修改人均 Token 限额；17 `sso_config` SSO 配置相关操作；
+        18 `force_sso_login` 强制 SSO 登录相关操作；19 `model_config` 模型配置相关操作；20 `export_data` 导出数据分析报表；
+        21 `export_audit_log` 导出审计日志；22 `modify_public_dns_whitelist` 修改 VPC 公共 DNS 白名单；23 `modify_public_dns_status` 开启或关闭 VPC 公网访问；
+        24 `add_repository_limit` 将代码仓库添加至访问限制名单；25 `remove_repository_limit` 将代码仓库从访问限制名单中移除；
+        26 `modify_domain_config` 在火山引擎 TRAE 控制台为访问控制配置专属域名；27 `add_team_document` 新增企业文档集；
+        28 `modify_team_document` 修改企业文档集；29 `delete_team_document` 删除企业文档集；
+        30 `modify_domain_whitelist` 在火山引擎 TRAE 控制台为公网访问配置白名单 ID；31 `modify_domain_whitelist_status` 在火山引擎 TRAE 控制台开启或关闭公网访问；
+        40 `publish_agent` 发布企业智能体；41 `delete_agent` 删除企业智能体；42 `toggle_agent_status` 启用或禁用企业智能体；
+        43 `modify_system_model_quota` 修改系统内置模型的使用限额；44 `modify_custom_model_quota` 修改企业自定义模型的使用限额；
+        45 `create_login_token` 创建登录令牌；46 `revoke_login_token` 撤销登录令牌；
+        50 `add_content_security_rule` 新增内容安全策略；51 `delete_content_security_rule` 删除内容安全策略；52 `enable_content_security_rule` 启用内容安全策略；
+        53 `disable_content_security_rule` 停用内容安全策略；54 `update_content_security_rule` 更新内容安全策略；55 `hit_content_security_rule` 命中内容安全策略；
+        60 `add_command_blacklist` 新增命令黑名单；61 `remove_command_blacklist` 移除命令黑名单；62 `hit_command_blacklist` 命中命令黑名单；
+        70 `add_mcp_whitelist` 新增 MCP 白名单；71 `delete_mcp_whitelist` 删除 MCP 白名单；72 `enable_mcp_whitelist` 启用白名单中的 MCP；
+        73 `disable_mcp_whitelist` 关停白名单中的 MCP；74 `update_mcp_whitelist` 修改白名单中的 MCP；75 `toggle_mcp_whitelist_global` 开启/关闭 MCP 白名单全局开关；
+        80 `create_openapi_key` 创建应用凭证；81 `delete_openapi_key` 删除应用凭证；82 `update_openapi_key` 修改应用凭证调用范围；83 `toggle_openapi_key` 启用或禁用应用凭证；
+        90 `modify_user_model_quota` 批量修改用户模型配额；91 `create_enterprise_hook` 创建企业 Hook；92 `update_enterprise_hook` 修改企业 Hook；
+        93 `delete_enterprise_hook` 删除企业 Hook；94 `enable_enterprise_hook` 启用企业 Hook；95 `disable_enterprise_hook` 禁用企业 Hook；
+        96 `create_enterprise_sandbox_policy` 创建企业沙箱策略；97 `update_enterprise_sandbox_policy` 编辑企业沙箱策略；98 `delete_enterprise_sandbox_policy` 删除企业沙箱策略；
+        99 `enable_enterprise_sandbox_policy` 启用企业沙箱策略；100 `disable_enterprise_sandbox_policy` 停用企业沙箱策略；
+        101 `modify_ai_code_tracking_config` 修改 AI 代码追踪配置；102 `delete_enterprise_skill` 删除企业技能；103 `toggle_enterprise_skill` 启用或禁用企业技能；
+        104 `toggle_third_party_skill` 切换三方技能开关；105 `create_enterprise_skill` 创建企业技能；106 `reclaim_seat` 回收席位；107 `add_member_no_invite` 添加成员但不发送邀请；
+        110 `create_department` 创建部门；111 `rename_department` 重命名部门；112 `move_department` 移动部门；113 `delete_department` 删除部门；
+        114 `modify_member_department` 修改成员归属的部门；115 `send_member_invite` 发送成员邀请；116 `modify_department` 修改部门名称或其直属的部门；
+        121 `account_type_change` 修改成员账号类型；122 `modify_early_paygo_config` 修改基础池耗尽前允许提前按量配置。
+      x-trae-permission: audit:read
+      parameters:
+        - name: start_time
+          in: query
+          required: true
+          description: 开始时间，Unix 秒级时间戳。
+          schema:
+            type: integer
+            format: int64
+        - name: end_time
+          in: query
+          required: true
+          description: 结束时间，Unix 秒级时间戳。与 `start_time` 的跨度最大为 90 天。
+          schema:
+            type: integer
+            format: int64
+        - name: types
+          in: query
+          required: false
+          description: 操作类型 ID，多个用英文逗号分隔（如 `121,122`）。取值见本接口描述中的操作类型参考表。
+          schema:
+            type: string
+          example: '121,122'
+        - name: user_id
+          in: query
+          required: false
+          description: 按操作者的 ID 过滤操作日志。优先级高于 `email`。可通过「获取成员列表」接口获取。
+          schema:
+            type: string
+        - name: email
+          in: query
+          required: false
+          description: 按操作者的邮箱过滤操作日志。可通过「获取成员列表」接口获取。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+        - name: page_size
+          in: query
+          required: false
+          description: 每页返回的日志条数。取值范围：[1, 200]。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: 成功（`code` 为 0）。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListAdminLogsResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: req_abc123xyz
+                data:
+                  items:
+                    - log_id: log_abc123
+                      operator:
+                        user_id: 123456
+                        user_id_str: '123456'
+                        name: 张三
+                        email: zhangsan@example.com
+                      operation_type: 1
+                      operation_name: add_member
+                      content: 添加成员 newuser@example.com 为管理员
+                      operation_time: 1700000000
+                  pagination:
+                    page: 1
+                    page_size: 50
+                    total: 100
+                    total_pages: 2
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /openapi/v1/audit/openapi-logs:
+    get:
+      operationId: listOpenApiLogs
+      tags: [Audit]
+      summary: 获取 OpenAPI 调用日志
+      description: |
+        获取指定时间范围内企业的 OpenAPI 调用日志。响应 `data` 为分页格式 `{items, pagination}`。
+
+        所需权限：`audit`（原文如此；鉴权文档中 `audit:read` 的说明为「查询 OpenAPI 调用日志和管理员操作日志」，因此 `audit:read` 很可能同样适用）。
+
+        注意事项：时间跨度（`end_time - start_time`）最大为 90 天。
+      x-trae-permission: audit
+      parameters:
+        - name: start_time
+          in: query
+          required: true
+          description: 开始时间，Unix 秒级时间戳。
+          schema:
+            type: integer
+            format: int64
+        - name: end_time
+          in: query
+          required: true
+          description: 结束时间，Unix 秒级时间戳。与 `start_time` 的跨度最大为 90 天。
+          schema:
+            type: integer
+            format: int64
+        - $ref: '#/components/parameters/Page'
+        - name: page_size
+          in: query
+          required: false
+          description: 每页返回的日志条数。取值范围：[1, 200]。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: source_ip
+          in: query
+          required: false
+          description: 按来源 IP 过滤日志。
+          schema:
+            type: string
+        - name: api_path
+          in: query
+          required: false
+          description: 按 API 路径过滤日志（如 `/openapi/v1/users`）。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功（`code` 为 0）。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListOpenApiLogsResponse' }
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - log_id: '123'
+                      app_id: AK1234****5678
+                      api_path: /openapi/v1/users
+                      http_method: GET
+                      source_ip: 1.2.3.4
+                      status_code: 200
+                      operation_time: 1700000000
+                  pagination:
+                    page: 1
+                    page_size: 50
+                    total: 100
+                    total_pages: 2
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+components:
+  schemas:
+    # ---------------------------------------------------------------- Auth
+    CreateAccessTokenRequest:
+      type: object
+      required: [app_id, app_secret]
+      properties:
+        app_id:
+          type: string
+          description: 应用唯一标识，在控制台创建应用凭据后获取。
+        app_secret:
+          type: string
+          description: 应用密钥，在控制台创建应用凭据后获取（仅显示一次）。
+    CreateAccessTokenResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/CreateAccessTokenData' }
+    CreateAccessTokenData:
+      type: object
+      properties:
+        access_token:
+          type: string
+          description: '访问令牌，用于后续 API 调用（`Authorization: Bearer {access_token}`）。'
+        expire:
+          type: integer
+          format: int32
+          description: 有效期，单位为秒，默认 7200 秒（2 小时）。
+        token_type:
+          type: string
+          description: 访问令牌类型，固定为 `Bearer`。
+
+    # ---------------------------------------------------------------- Users: shared entity
+    User:
+      type: object
+      description: 企业成员信息。
+      properties:
+        user_id:
+          type: integer
+          format: int64
+          description: 成员的 ID。大整数可能在部分语言中丢失精度，建议使用 `user_id_str`。
+        user_id_str:
+          type: string
+          description: 成员 ID 的字符串形式。
+        user_name:
+          type: string
+          description: 成员的名称。
+        email:
+          type: string
+          description: 成员的邮箱（系统内保存的规范邮箱）。
+        role:
+          type: string
+          description: 成员的角色：`super_admin` 超级管理员；`admin` 管理员；`member` 成员。
+          enum: [super_admin, admin, member]
+        status:
+          type: string
+          description: |
+            成员的状态：`active` 账号/席位使用中；`added` 已加入但未激活；`pending` 邀请中；
+            `removed` 已移除（获取成员列表时仅在 `include_removed=true` 时返回）。
+          enum: [active, added, pending, removed]
+        join_time:
+          type: integer
+          format: int64
+          description: 成员加入企业的时间，Unix 毫秒时间戳。
+        account_type:
+          type: integer
+          format: int32
+          description: 成员的账号类型：`1` 全端账号；`2` Work 专属账号。旧旗舰版套餐仅支持全端账号。
+          enum: [1, 2]
+        departments:
+          type: array
+          description: 成员直属部门信息列表。
+          items: { $ref: '#/components/schemas/UserDepartment' }
+    UserDepartment:
+      type: object
+      description: 成员的直属部门信息。
+      properties:
+        department_id:
+          type: string
+          description: 直属部门的 ID。
+        name:
+          type: string
+          description: 直属部门的名称。
+        full_path:
+          type: string
+          description: 直属部门的完整路径，各级部门名称以 `/` 分隔。
+
+    # ---------------------------------------------------------------- addUsers
+    AddUsersRequest:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          description: 待添加成员，1 至 100 个。
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/AddUsersItem' }
+    AddUsersItem:
+      type: object
+      required: [email, user_name, role, activate_member]
+      properties:
+        email:
+          type: string
+          description: 成员的邮箱地址，须在同一企业内唯一。
+        user_name:
+          type: string
+          description: 成员的名称。去除首尾空白后非空，最多 50 个 Unicode 字符。
+          maxLength: 50
+        role:
+          type: string
+          description: 成员的角色：`admin` 管理员；`member` 成员。不支持创建「超级管理员」角色。
+          enum: [admin, member]
+        activate_member:
+          type: boolean
+          description: |
+            是否立即激活成员。`true`：立即激活为 `active` 状态；`false`：仅将成员信息添加至企业，状态为 `added`，不激活、不占用席位。
+            需为每个成员单独设置，同一请求中可混用两种值。
+        password:
+          type: string
+          format: password
+          description: |
+            条件必填。成员账号的初始密码：长度至少 8 位；不能包含空白字符；大写字母、小写字母、数字、特殊字符四类中至少包含三类。
+            `activate_member` 为 `true` 时必填；为 `false` 时必须省略，显式传入（包括空字符串）会导致该项失败。
+          minLength: 8
+        account_type:
+          type: integer
+          format: int32
+          description: 为成员分配的账号类型：`1` 全端账号；`2` Work 专属账号。旧旗舰版套餐仅支持全端账号。
+          enum: [1, 2]
+          default: 1
+        department_ids:
+          type: array
+          nullable: true
+          description: |
+            成员直属部门的 ID，至多 1 个。省略、传入 `null` 或 `[]` 时，成员会被分配到企业根部门。
+            部门 ID 可通过「获取单个父部门的子部门」或「按关键词搜索部门」接口获取。
+          maxItems: 1
+          items:
+            type: string
+    AddUsersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码。0 仅表示请求处理完成，不代表每个成员均添加成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/AddUsersData' }
+    AddUsersData:
+      type: object
+      properties:
+        success_count:
+          type: integer
+          format: int32
+          description: 成功添加的成员数量。
+        failed_items:
+          type: array
+          description: 添加失败的成员条目。全部添加成功时返回 `[]`。
+          items: { $ref: '#/components/schemas/AddUsersFailedItem' }
+    AddUsersFailedItem:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+          description: 失败成员在请求 `users` 数组中的下标，从 0 开始。
+        email:
+          type: string
+          description: 添加失败的成员的邮箱地址。
+        user_id:
+          type: string
+          description: 预留字段；当前版本的失败项通常不返回，客户端不得依赖。
+        code:
+          type: integer
+          format: int32
+          description: 错误码（见错误码文档，如 30001 邮箱已存在）。
+        message:
+          type: string
+          description: 失败原因。
+
+    # ---------------------------------------------------------------- inviteUsers
+    InviteUsersRequest:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          description: 待邀请成员列表，1 至 20 个。
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/InviteUsersItem' }
+    InviteUsersItem:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          description: 待邀请成员的邮箱地址，须在同一企业内唯一。
+        role:
+          type: string
+          description: 待邀请成员的角色：`admin` 管理员；`member` 成员。
+          enum: [admin, member]
+        user_name:
+          type: string
+          description: |
+            成员的名称。系统不会自动生成成员名称，省略不会导致邀请失败（可能返回 `user_name_missing` 警告）。
+            传入时去除首尾空白后不能为空，最多 50 个 Unicode 字符。
+          maxLength: 50
+        account_type:
+          type: integer
+          format: int32
+          description: 为成员分配的账号类型：`1` 全端账号；`2` Work 专属账号。旧旗舰版套餐仅支持全端账号。
+          enum: [1, 2]
+          default: 1
+        department_ids:
+          type: array
+          nullable: true
+          description: |
+            成员直属部门的 ID，至多 1 个。省略、传入 `null` 或 `[]` 时，成员会被分配到企业根部门。
+            部门 ID 可通过「获取单个父部门的子部门」或「按关键词搜索部门」接口获取。
+          maxItems: 1
+          items:
+            type: string
+    InviteUsersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码。0 仅表示请求处理完成，不代表每个成员均邀请成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/InviteUsersData' }
+    InviteUsersData:
+      type: object
+      properties:
+        success_count:
+          type: integer
+          format: int32
+          description: 成功邀请的成员数量。
+        failed_items:
+          type: array
+          description: 邀请失败的成员列表。全部成功时返回 `[]`。
+          items: { $ref: '#/components/schemas/InviteUsersFailedItem' }
+        warnings:
+          type: array
+          description: 非致命问题的提示信息，例如成功邀请但缺少成员名称时可能返回 `user_name_missing`。无提示时省略。
+          items:
+            type: string
+    InviteUsersFailedItem:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+          description: 失败成员在请求 `users` 数组中的下标，从 0 开始。
+        email:
+          type: string
+          description: 邀请失败的成员邮箱（即请求中传入的原始值）。
+        code:
+          type: integer
+          format: int32
+          description: 错误码。
+        message:
+          type: string
+          description: 失败原因。
+
+    # ---------------------------------------------------------------- updateUsers
+    UpdateUsersRequest:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          description: 待更新成员的列表，1 至 20 个。每项需至少提供一个定位参数和一个待更新参数。
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/UpdateUsersItem' }
+    UpdateUsersItem:
+      type: object
+      description: |
+        定位参数 `user_id`、`email` 至少传一个；待更新参数 `user_name`、`role`、`department_ids` 至少传一个。
+      properties:
+        user_id:
+          type: string
+          description: |
+            条件必填（与 `email` 至少传一个）。待更新成员的 ID。若与 `email` 同时传入，两者必须指向同一成员，否则该项失败（30114）。
+        email:
+          type: string
+          description: |
+            条件必填（与 `user_id` 至少传一个）。待更新成员的邮箱地址。传入值去除首尾空白后按不区分大小写的方式精确匹配，不支持模糊搜索。
+        user_name:
+          type: string
+          description: |
+            条件必填（与 `role`、`department_ids` 至少传一个）。成员的新名称，去除首尾空白后不能为空，最多 50 个 Unicode 字符。
+          maxLength: 50
+        role:
+          type: string
+          description: |
+            条件必填（与 `user_name`、`department_ids` 至少传一个）。成员的新角色：`admin` 管理员；`member` 成员。
+            不支持设置为「超级管理员」；省略表示保留当前角色。
+          enum: [admin, member]
+        department_ids:
+          type: array
+          nullable: true
+          description: |
+            条件必填（与 `user_name`、`role` 至少传一个）。成员新直属部门的 ID，至多 1 个。
+            省略或传 `null` 表示不修改直属部门；传 `[]` 表示将该成员添加到企业根部门。
+          maxItems: 1
+          items:
+            type: string
+    UpdateUsersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码。0 仅表示请求处理完成，不代表每个成员均更新成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/UpdateUsersData' }
+    UpdateUsersData:
+      type: object
+      properties:
+        success_count:
+          type: integer
+          format: int32
+          description: 更新成功的成员数量。
+        failed_items:
+          type: array
+          description: 更新失败的成员列表。全部成功时返回 `[]`。
+          items: { $ref: '#/components/schemas/UpdateUsersFailedItem' }
+        warnings:
+          type: array
+          description: 非致命问题的提示信息；无提示时省略。原文类型为 array，未说明元素类型，按字符串建模（与邀请成员接口一致）。
+          items:
+            type: string
+    UpdateUsersFailedItem:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+          description: 失败成员在请求 `users` 数组中的索引，从 0 开始。
+        email:
+          type: string
+          description: 更新失败成员的邮箱。若仅为该成员传入了 `user_id`，该字段为空。
+        user_id:
+          type: string
+          description: 更新失败成员的 ID。未成功定位到成员的失败项（如参数校验失败或邮箱未命中）可能省略该字段。
+        code:
+          type: integer
+          format: int32
+          description: 错误码。
+        message:
+          type: string
+          description: 失败原因。
+
+    # ---------------------------------------------------------------- resetUserPasswords
+    ResetUserPasswordsRequest:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          description: 待重置账号密码的成员列表，1 至 100 个。
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/ResetUserPasswordsItem' }
+    ResetUserPasswordsItem:
+      type: object
+      description: '`email` 与 `user_id` 至少传入一个；同时传入时两者必须指向同一成员。'
+      required: [password]
+      properties:
+        email:
+          type: string
+          description: 条件必填（与 `user_id` 至少传一个）。成员的邮箱地址，不区分大小写。
+        user_id:
+          type: string
+          description: 条件必填（与 `email` 至少传一个）。成员的用户 ID。
+        password:
+          type: string
+          format: password
+          description: 新的密码：长度至少 8 位；不能包含空白字符；大写字母、小写字母、数字、特殊字符四类中至少包含三类。
+          minLength: 8
+    ResetUserPasswordsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码。0 仅表示请求处理完成，不代表每个成员的密码均重置成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/ResetUserPasswordsData' }
+    ResetUserPasswordsData:
+      type: object
+      properties:
+        success_count:
+          type: integer
+          format: int32
+          description: 成功重置密码的成员数量。
+        failed_items:
+          type: array
+          description: 重置密码失败的成员列表。全部成功时返回 `[]`。
+          items: { $ref: '#/components/schemas/ResetUserPasswordsFailedItem' }
+    ResetUserPasswordsFailedItem:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+          description: 失败成员在请求 `users` 数组中的下标，从 0 开始。
+        email:
+          type: string
+          description: 若在请求中传入了成员的邮箱，则返回该邮箱，否则省略。
+        user_id:
+          type: string
+          description: 若在请求中传入了成员的用户 ID，则返回该用户 ID，否则省略。
+        code:
+          type: integer
+          format: int32
+          description: 错误码（如 30019 密码格式不合法）。
+        message:
+          type: string
+          description: 失败原因。
+
+    # ---------------------------------------------------------------- listUsers
+    ListUsersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/ListUsersData' }
+    ListUsersData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 成员信息列表。
+          items: { $ref: '#/components/schemas/User' }
+        pagination: { $ref: '#/components/schemas/TraePagination' }
+
+    # ---------------------------------------------------------------- batchGetUsers
+    BatchGetUsersRequest:
+      type: object
+      description: '`user_ids` 与 `emails` 至少传入一个；分别去重后两个数组的元素总数不得超过 100。'
+      properties:
+        user_ids:
+          type: array
+          description: |
+            条件必填（与 `emails` 至少传一个）。目标成员的 ID 列表。原文允许每项为十进制字符串或无小数整数，
+            建议使用字符串以避免大整数精度损失（本规范按字符串建模）。字符串 ID 在查询前会去除首尾空白。
+          items:
+            type: string
+        emails:
+          type: array
+          description: |
+            条件必填（与 `user_ids` 至少传一个）。目标成员的邮箱列表。查询前去除首尾空白，并按不区分大小写的方式查询。
+          items:
+            type: string
+    BatchGetUsersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/BatchGetUsersData' }
+    BatchGetUsersData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 成功查询到的成员列表。先按 `user_ids` 首次出现顺序，再按 `emails` 首次出现顺序返回；同一成员只返回一次。
+          items: { $ref: '#/components/schemas/User' }
+        not_found_user_ids:
+          type: array
+          description: 未找到、已注销或不属于当前企业的成员 ID。
+          items:
+            type: string
+        not_found_emails:
+          type: array
+          description: 未找到、已注销或不属于当前企业的邮箱。
+          items:
+            type: string
+
+    # ---------------------------------------------------------------- deleteUsers
+    DeleteUsersRequest:
+      type: object
+      description: '`user_ids` 与 `emails` 只需提供其中一个；同时传入时 `user_ids` 优先，`emails` 被忽略。'
+      properties:
+        user_ids:
+          type: array
+          description: 条件必填（与 `emails` 二选一）。待删除成员的 ID，最多 100 个。
+          maxItems: 100
+          items:
+            type: string
+        emails:
+          type: array
+          description: 条件必填（与 `user_ids` 二选一）。待删除成员的邮箱，最多 100 个。
+          maxItems: 100
+          items:
+            type: string
+    DeleteUsersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码。0 仅表示请求处理完成，不代表每个成员均删除成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/DeleteUsersData' }
+    DeleteUsersData:
+      type: object
+      properties:
+        success_count:
+          type: integer
+          format: int32
+          description: 成功删除的成员数量。
+        failed_items:
+          type: array
+          description: 删除失败的成员列表。
+          items: { $ref: '#/components/schemas/DeleteUsersFailedItem' }
+    DeleteUsersFailedItem:
+      type: object
+      properties:
+        email:
+          type: string
+          description: |
+            删除失败的成员标识。通过 `emails` 指定成员时返回原始邮箱；通过 `user_ids` 指定成员且未找到成员时，返回用户 ID 的字符串形式。
+        code:
+          type: integer
+          format: int32
+          description: 错误码（如 30007 用户不存在、30014 超级管理员不可移除）。
+        message:
+          type: string
+          description: 失败原因。
+
+    # ---------------------------------------------------------------- Audit: admin logs
+    AdminLog:
+      type: object
+      description: 管理员操作日志。
+      properties:
+        log_id:
+          type: string
+          description: 日志 ID。
+        operator: { $ref: '#/components/schemas/AdminLogOperator' }
+        operation_type:
+          type: integer
+          format: int32
+          description: 操作类型 ID，取值见「获取管理员操作日志」接口描述中的操作类型参考表。
+        operation_name:
+          type: string
+          description: 操作类型的名称（如 `add_member`）。
+        content:
+          type: string
+          description: 操作详情。
+        operation_time:
+          type: integer
+          format: int64
+          description: 操作时间，Unix 秒级时间戳。
+    AdminLogOperator:
+      type: object
+      description: 操作者的信息。
+      properties:
+        user_id:
+          type: integer
+          format: int64
+          description: 操作者的 ID。
+        user_id_str:
+          type: string
+          description: 操作者 ID 的字符串形式。
+        email:
+          type: string
+          description: 操作者的邮箱。
+        name:
+          type: string
+          description: 操作者的姓名。
+    ListAdminLogsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/ListAdminLogsData' }
+    ListAdminLogsData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 结果列表。
+          items: { $ref: '#/components/schemas/AdminLog' }
+        pagination: { $ref: '#/components/schemas/TraePagination' }
+
+    # ---------------------------------------------------------------- Audit: OpenAPI logs
+    OpenApiLog:
+      type: object
+      description: OpenAPI 调用日志。
+      properties:
+        log_id:
+          type: string
+          description: 日志 ID。
+        app_id:
+          type: string
+          description: 脱敏后的应用 ID。
+        api_path:
+          type: string
+          description: 请求路径。
+        http_method:
+          type: string
+          description: HTTP 方法。
+        source_ip:
+          type: string
+          description: 来源 IP。
+        status_code:
+          type: integer
+          format: int32
+          description: HTTP 响应状态码。
+        operation_time:
+          type: integer
+          format: int64
+          description: 调用时间，Unix 秒级时间戳。
+    ListOpenApiLogsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查。
+        data: { $ref: '#/components/schemas/ListOpenApiLogsData' }
+    ListOpenApiLogsData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 日志列表。
+          items: { $ref: '#/components/schemas/OpenApiLog' }
+        pagination: { $ref: '#/components/schemas/TraePagination' }

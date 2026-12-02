@@ -1,0 +1,1566 @@
+paths:
+  /openapi/v1/statistics/active-users:
+    get:
+      tags:
+        - Statistics
+      operationId: getActiveUserCount
+      summary: 获取活跃成员数
+      description: |-
+        获取指定时间范围内，企业在各客户端（TRAE、TRAE Plugin、TRAE CLI、TraeWork 桌面版/网页版的 Code 与 Work 模式）的活跃成员数。可通过 `department_id` 限定到某个部门。
+
+        **注意事项**
+        - 时间跨度最长为 180 天。
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释。
+
+        所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
+      x-trae-permission: statistics:read
+      parameters:
+        - $ref: "#/components/parameters/StatisticsStartDate"
+        - $ref: "#/components/parameters/StatisticsEndDate"
+        - $ref: "#/components/parameters/StatisticsTimezone"
+        - name: department_id
+          in: query
+          required: false
+          description: 目标部门的 ID。传入则仅返回该部门的数据；省略则统计整个企业的数据。部门 ID 可通过「获取单个父部门下的子部门」或「按关键字搜索部门」接口获取。
+          schema:
+            type: string
+          example: "20001"
+        - name: include_subtree
+          in: query
+          required: false
+          description: 是否包含目标部门所有后代部门的数据：`true` 或省略表示包含；`false` 仅包含目标部门。仅在传入 `department_id` 时生效。
+          schema:
+            type: boolean
+            default: true
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetActiveUserCountResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  total_active_users: 120
+                  ide_active_users: 100
+                  plugin_active_users: 30
+                  cli_active_users: 8
+                  solo_desktop_code_active_users: 5
+                  solo_desktop_work_active_users: 2
+                  solo_web_code_active_users: 3
+                  solo_web_work_active_users: 1
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+  /openapi/v1/statistics/core-metrics:
+    get:
+      tags:
+        - Statistics
+      operationId: getEnterpriseAiMetrics
+      summary: 获取企业的 AI 使用数据
+      description: |-
+        获取指定时间范围内，企业整体的 AI 使用数据汇总（`metrics`）与逐日数据（`daily_trend`）。
+
+        **注意事项**
+        - 时间跨度最长为 180 天。
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释。
+        - `use_git_ai` 控制代码贡献数据（`ai_commit_lines`、`non_ai_commit_lines`、`total_commit_lines`）的统计口径。查询范围内仅含原有口径上报的数据时按原有口径计算；同时包含两种口径时聚合整个查询范围的数据后再计算。
+        - 汇总 `metrics` 不含 `total_requests`，该字段仅在 `daily_trend` 中返回。
+
+        所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
+      x-trae-permission: statistics:read
+      parameters:
+        - $ref: "#/components/parameters/StatisticsStartDate"
+        - $ref: "#/components/parameters/StatisticsEndDate"
+        - $ref: "#/components/parameters/StatisticsTimezone"
+        - name: use_git_ai
+          in: query
+          required: false
+          description: 是否按 Git AI 统计口径返回代码贡献数据：`true` 按 Git AI 统计口径；`false` 按原有统计口径。
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetEnterpriseAiMetricsResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  metrics:
+                    ai_generation_rate: 98.78636729930253
+                    ai_contribution_rate: 2.007646727292114
+                    ai_generated_code_lines: 59406
+                    chat_code_gen_lines: 287896
+                    chat_code_accept_lines: 284402
+                    cue_recommend_count: 43
+                    cue_recommend_accepted: 6
+                    ai_commit_lines: 1318
+                    non_ai_commit_lines: 64331
+                    total_commit_lines: 65649
+                    total_code_gen_lines: 288001
+                    total_code_accept_lines: 284426
+                    chat_requests: 1
+                    agent_requests: 395
+                    agent_accepted_requests: 357
+                    agent_code_gen_lines: 287896
+                    agent_code_accept_lines: 284402
+                    cli_requests: 0
+                    cli_code_accept_lines: 0
+                    work_requests: 8
+                    cue_code_gen_lines: 105
+                    cue_code_accept_lines: 24
+                  daily_trend:
+                    - date: 2026-10-20
+                      ai_generation_rate: 97.50470029750542
+                      ai_contribution_rate: 1.8592013676883623
+                      ai_generated_code_lines: 29745
+                      chat_code_gen_lines: 138821
+                      chat_code_accept_lines: 135357
+                      cue_recommend_count: 20
+                      cue_recommend_accepted: 3
+                      ai_commit_lines: 1218
+                      non_ai_commit_lines: 64294
+                      total_commit_lines: 65512
+                      total_requests: 264
+                      chat_requests: 1
+                      agent_requests: 257
+                      agent_accepted_requests: 231
+                      cli_requests: 0
+                      cli_code_accept_lines: 0
+                      work_requests: 6
+                      total_code_gen_lines: 138883
+                      total_code_accept_lines: 135374
+                      agent_code_gen_lines: 138821
+                      agent_code_accept_lines: 135357
+                      cue_code_gen_lines: 62
+                      cue_code_accept_lines: 17
+                    - date: 2026-10-21
+                      ai_generation_rate: 99.9798759013919
+                      ai_contribution_rate: 72.99270072992701
+                      ai_generated_code_lines: 29661
+                      chat_code_gen_lines: 149075
+                      chat_code_accept_lines: 149045
+                      cue_recommend_count: 23
+                      cue_recommend_accepted: 3
+                      ai_commit_lines: 100
+                      non_ai_commit_lines: 37
+                      total_commit_lines: 137
+                      total_requests: 140
+                      chat_requests: 0
+                      agent_requests: 138
+                      agent_accepted_requests: 126
+                      cli_requests: 0
+                      cli_code_accept_lines: 0
+                      work_requests: 2
+                      total_code_gen_lines: 149118
+                      total_code_accept_lines: 149052
+                      agent_code_gen_lines: 149075
+                      agent_code_accept_lines: 149045
+                      cue_code_gen_lines: 43
+                      cue_code_accept_lines: 7
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+  /openapi/v1/statistics/department-metrics:
+    post:
+      tags:
+        - Statistics
+      operationId: getDepartmentAiMetrics
+      summary: 获取部门的 AI 使用数据
+      description: |-
+        获取指定时间范围内，指定部门（1 至 100 个）的 AI 使用数据汇总与逐日数据。适用于按部门查看 AI 使用情况、分析用量趋势及生成运营报表。
+
+        **注意事项**
+        - 统计数据按用量发生时的部门归属聚合。成员变更部门后，变更前的数据仍归属原部门；同一天内变更部门时，当日数据归入新部门。
+        - 时间跨度最长为 180 天。
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释。
+        - 文档示例中的比率字段为 0.68 这类小数，而字段说明为百分比（%），取值尺度以实际返回为准。
+
+        所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。部门相关：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
+      x-trae-permission: statistics:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GetDepartmentAiMetricsRequest"
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetDepartmentAiMetricsResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  departments:
+                    - department_id: "10001"
+                      department_name: 研发部
+                      full_path: 公司/研发部
+                      metrics:
+                        ai_generation_rate: 0.68
+                        ai_contribution_rate: 0.42
+                        ai_generated_code_lines: 12000
+                        chat_code_gen_lines: 8600
+                        chat_code_accept_lines: 5200
+                        cue_recommend_count: 3400
+                        cue_recommend_accepted: 2100
+                        ai_commit_lines: 7600
+                        non_ai_commit_lines: 10400
+                        total_commit_lines: 18000
+                        total_requests: 9800
+                        chat_requests: 6200
+                        agent_requests: 2300
+                        agent_accepted_requests: 1500
+                        cli_requests: 900
+                        cli_code_accept_lines: 600
+                        work_requests: 400
+                        total_code_gen_lines: 12600
+                        total_code_accept_lines: 8400
+                        agent_code_gen_lines: 8000
+                        agent_code_accept_lines: 5200
+                        cue_code_gen_lines: 4000
+                        cue_code_accept_lines: 2600
+                      daily_trend:
+                        - date: 2026-08-01
+                          ai_generation_rate: 0.65
+                          ai_contribution_rate: 0.4
+                          ai_generated_code_lines: 420
+                          chat_code_gen_lines: 300
+                          chat_code_accept_lines: 180
+                          cue_recommend_count: 120
+                          cue_recommend_accepted: 80
+                          ai_commit_lines: 260
+                          non_ai_commit_lines: 390
+                          total_commit_lines: 650
+                          total_requests: 360
+                          chat_requests: 220
+                          agent_requests: 90
+                          agent_accepted_requests: 60
+                          cli_requests: 35
+                          cli_code_accept_lines: 25
+                          work_requests: 15
+                          total_code_gen_lines: 445
+                          total_code_accept_lines: 285
+                          agent_code_gen_lines: 300
+                          agent_code_accept_lines: 180
+                          cue_code_gen_lines: 120
+                          cue_code_accept_lines: 80
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+  /openapi/v1/statistics/user-metrics:
+    post:
+      tags:
+        - Statistics
+      operationId: getUserAiMetrics
+      summary: 获取成员的 AI 使用数据
+      description: |-
+        获取指定时间范围内，指定成员的 AI 使用数据汇总与逐日趋势，按成员维度返回。
+
+        **注意事项**
+        - 时间跨度最长为 180 天。
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释。
+        - `user_ids` 与 `emails` 至少传入一个。系统分别对成员 ID 和邮箱去重；去重后两个数组的元素总数不得超过 100。同一成员同时通过 ID 和邮箱传入时仍按两个元素计数，但响应中该成员只返回一次。
+        - `use_git_ai` 控制代码贡献数据（`ai_commit_lines`、`non_ai_commit_lines`、`total_commit_lines`）的统计口径；查询范围内同时包含两种口径的数据时聚合后再计算。
+
+        所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。成员相关：30007 用户不存在。
+      x-trae-permission: statistics:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GetUserAiMetricsRequest"
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetUserAiMetricsResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_abc123xyz
+                data:
+                  users:
+                    - user_id: 123456
+                      user_id_str: "123456"
+                      email: name@example.com
+                      account_type: 1
+                      metrics:
+                        ai_generation_rate: 35.5
+                        ai_contribution_rate: 22
+                        ai_generated_code_lines: 120000
+                        chat_code_gen_lines: 500
+                        chat_code_accept_lines: 350
+                        cue_recommend_count: 50000
+                        cue_recommend_accepted: 150
+                        ai_commit_lines: 10000
+                        non_ai_commit_lines: 10000
+                        total_commit_lines: 20000
+                        total_requests: 5
+                        chat_requests: 2
+                        agent_requests: 3
+                        agent_accepted_requests: 1
+                        cli_requests: 1
+                        cli_code_accept_lines: 120
+                        work_requests: 1
+                        total_code_gen_lines: 120120
+                        total_code_accept_lines: 78120
+                        agent_code_gen_lines: 80000
+                        agent_code_accept_lines: 52000
+                        cue_code_gen_lines: 40000
+                        cue_code_accept_lines: 26000
+                      daily_trend:
+                        - date: 2026-08-01
+                          ai_generation_rate: 25.5
+                          ai_contribution_rate: 18
+                          ai_generated_code_lines: 5000
+                          chat_code_gen_lines: 130
+                          chat_code_accept_lines: 100
+                          cue_recommend_count: 60
+                          cue_recommend_accepted: 30
+                          ai_commit_lines: 1000
+                          non_ai_commit_lines: 1000
+                          total_commit_lines: 2000
+                          total_requests: 5
+                          chat_requests: 2
+                          agent_requests: 3
+                          agent_accepted_requests: 1
+                          cli_requests: 1
+                          cli_code_accept_lines: 60
+                          work_requests: 1
+                          total_code_gen_lines: 5060
+                          total_code_accept_lines: 3360
+                          agent_code_gen_lines: 3200
+                          agent_code_accept_lines: 2100
+                          cue_code_gen_lines: 1800
+                          cue_code_accept_lines: 1200
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+  /openapi/v1/statistics/mcp:
+    get:
+      tags:
+        - Statistics
+      operationId: getEnterpriseMcpRanking
+      summary: 获取企业的 MCP 使用排行
+      description: |-
+        获取指定时间范围内，企业整体的 MCP 使用排行（按调用次数返回前 `top_n` 个 MCP）。
+
+        **注意事项**
+        - 时间跨度最长为 180 天。
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释。
+
+        所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
+      x-trae-permission: statistics:read
+      parameters:
+        - $ref: "#/components/parameters/StatisticsStartDate"
+        - $ref: "#/components/parameters/StatisticsEndDate"
+        - $ref: "#/components/parameters/StatisticsTimezone"
+        - name: top_n
+          in: query
+          required: false
+          description: 返回使用量排行前 `top_n` 的 MCP。取值范围：[1, 100]。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetEnterpriseMcpRankingResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  mcp_list:
+                    - name: search
+                      use_count: 3200
+                    - name: browser
+                      use_count: 1800
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+  /openapi/v1/statistics/department-mcp:
+    post:
+      tags:
+        - Statistics
+      operationId: getDepartmentMcpRanking
+      summary: 获取部门的 MCP 使用排行
+      description: |-
+        获取指定时间范围内，指定部门（1 至 100 个）的 MCP 使用排行。
+
+        **注意事项**
+        - 每个部门的 MCP 列表按 `use_count` 降序排列；调用次数相同时按 `name` 升序排列。
+        - 时间跨度最长为 180 天。
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释。
+
+        所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。部门相关：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
+      x-trae-permission: statistics:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GetDepartmentMcpRankingRequest"
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetDepartmentMcpRankingResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  department_mcp_list:
+                    - department_id: "20001"
+                      department_name: 研发一部
+                      full_path: 示例企业/研发一部
+                      mcp_list:
+                        - name: search
+                          use_count: 900
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+  /openapi/v1/statistics/user-mcp:
+    post:
+      tags:
+        - Statistics
+      operationId: getUserMcpRanking
+      summary: 获取成员的 MCP 使用排行
+      description: |-
+        获取指定时间范围内，指定成员的 MCP 使用排行，按成员维度返回。
+
+        **注意事项**
+        - 时间跨度最长为 180 天。
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释。
+        - `user_ids` 与 `emails` 至少传入一个。系统分别对成员 ID 和邮箱去重；去重后两个数组的元素总数不得超过 100。同一成员同时通过 ID 和邮箱传入时仍按两个元素计数，但响应中该成员只返回一次。
+        - 注意：该接口响应中的 `user_id` 为字符串，而「获取成员的 AI 使用数据」接口中 `user_id` 为 int64。
+
+        所需权限：`statistics:read`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。成员相关：30007 用户不存在。
+      x-trae-permission: statistics:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GetUserMcpRankingRequest"
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetUserMcpRankingResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  user_mcp_list:
+                    - user_id: "123456"
+                      email: alice@example.com
+                      account_type: 1
+                      mcp_list:
+                        - name: search
+                          use_count: 120
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+  /openapi/v1/statistics/commit-metrics:
+    post:
+      tags:
+        - Statistics
+      operationId: getCommitAiContribution
+      summary: 按 Commit 获取 AI 贡献率
+      description: |-
+        按提交记录维度获取指定时间范围内的 AI 代码贡献数据，响应为分页格式（分页参数 `page`/`page_size` 位于请求体中）。
+
+        **注意事项**
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释；文档未说明最大时间跨度。
+        - `repo_urls` 未传入时查询企业下所有仓库。
+        - `abnormal_commit` 表示该提交是否命中「异常 Commit 排除规则」。
+        - 文档标注的所需权限为 `statistics`（其他数据分析接口为 `statistics:read`），此处按原文记录。
+        - 原文响应示例 JSON 缺少逗号，此处示例已修正。
+
+        所需权限：`statistics`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
+      x-trae-permission: statistics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GetCommitAiContributionRequest"
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetCommitAiContributionResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_abc123xyz
+                data:
+                  items:
+                    - commit_id: a1b2c3d4e5f60789xxxxxx1234567890abcdef12
+                      repo_url: https://git.example.com/org/trae-server
+                      user_id: 12314124
+                      email: name@example.com
+                      commit_time: 1737000000000
+                      ai_commit_lines: 128
+                      non_ai_commit_lines: 32
+                      total_commit_lines: 160
+                      ai_contribution_rate: 80
+                      abnormal_commit: false
+                  pagination:
+                    page: 1
+                    page_size: 100
+                    total: 356
+                    total_pages: 4
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+  /openapi/v1/statistics/repo-metrics:
+    post:
+      tags:
+        - Statistics
+      operationId: getRepositoryAiContribution
+      summary: 按仓库获取 AI 贡献率
+      description: |-
+        按仓库维度获取指定时间范围内的 AI 代码贡献数据，支持排序，响应为分页格式（分页参数 `page`/`page_size` 位于请求体中）。
+
+        **注意事项**
+        - 日期按 `timezone`（默认 `Asia/Shanghai`）解释；文档未说明最大时间跨度。
+        - `repo_urls` 与 `repo_names` 不能同时传入；均未传入时返回企业下所有仓库的数据。
+        - 文档标注的所需权限为 `statistics`（其他数据分析接口为 `statistics:read`），此处按原文记录。
+
+        所需权限：`statistics`。常见错误码：4001 请求参数无效（如日期格式错误或时间跨度超限）；30017 权限不足或套餐不支持；2003 数据服务异常。
+      x-trae-permission: statistics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GetRepositoryAiContributionRequest"
+      responses:
+        "200":
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetRepositoryAiContributionResponse"
+              example:
+                code: 0
+                message: success
+                request_id: req_abc123xyz
+                data:
+                  items:
+                    - repo_url: https://git.example.com/org/trae-server
+                      metrics:
+                        ai_contribution_rate: 50
+                        ai_commit_lines: 10000
+                        non_ai_commit_lines: 10000
+                        total_commit_lines: 20000
+                  pagination:
+                    page: 1
+                    page_size: 100
+                    total: 128
+                    total_pages: 2
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+components:
+  parameters:
+    StatisticsStartDate:
+      name: start_date
+      in: query
+      required: true
+      description: 开始日期。格式：YYYY-MM-DD。与 `end_date` 的时间跨度最长为 180 天。
+      schema:
+        type: string
+        pattern: ^\d{4}-\d{2}-\d{2}$
+      example: 2026-08-01
+    StatisticsEndDate:
+      name: end_date
+      in: query
+      required: true
+      description: 结束日期。格式：YYYY-MM-DD。与 `start_date` 的时间跨度最长为 180 天。
+      schema:
+        type: string
+        pattern: ^\d{4}-\d{2}-\d{2}$
+      example: 2026-08-15
+    StatisticsTimezone:
+      name: timezone
+      in: query
+      required: false
+      description: 时区，需使用 IANA 时区名称（如 `Asia/Shanghai`）。
+      schema:
+        type: string
+        default: Asia/Shanghai
+  schemas:
+    StatisticsAccountType:
+      type: integer
+      format: int32
+      enum:
+        - 1
+        - 2
+      description: 成员的账号类型：`1` 全端账号；`2` Work 专属账号。
+    StatisticsAiMetrics:
+      type: object
+      description: 时间范围内的 AI 使用汇总指标（企业、部门、成员接口共用）。比率字段为百分比数值（文档描述为 %，但部门接口示例中出现 0.68 之类的小数，取值尺度以实际返回为准）。
+      properties:
+        ai_generation_rate:
+          type: number
+          format: double
+          description: AI 生成代码在总代码产出中的占比（%）。计算公式：（`ai_generated_code_lines` ÷ 期间内生成的总代码行数）× 100%。数据来源：TRAE、TRAE Plugin。
+        ai_contribution_rate:
+          type: number
+          format: double
+          description: AI 代码贡献率，即最终提交到仓库的代码中 AI 生成代码的占比（%）。计算公式：（`ai_commit_lines` ÷ `total_commit_lines`）× 100%。数据来源：TRAE、TRAE Plugin。
+        ai_generated_code_lines:
+          type: integer
+          format: int64
+          description: 在问答和自动补全功能中，AI 生成的代码总行数。数据来源：TRAE、TRAE Plugin。
+        chat_code_gen_lines:
+          type: integer
+          format: int64
+          description: 在问答功能中，AI 生成的总代码行数。数据来源：TRAE、TRAE Plugin。
+        chat_code_accept_lines:
+          type: integer
+          format: int64
+          description: 在问答功能中，AI 生成的代码被采纳的总行数。数据来源：TRAE、TRAE Plugin。
+        cue_recommend_count:
+          type: integer
+          format: int64
+          description: CUE 提供代码建议的总次数。数据来源：TRAE、TRAE Plugin。
+        cue_recommend_accepted:
+          type: integer
+          format: int64
+          description: CUE 提供的代码建议被采纳的总次数。数据来源：TRAE、TRAE Plugin。
+        cue_code_gen_lines:
+          type: integer
+          format: int64
+          description: CUE 提供的代码建议所包含的总代码行数（CUE 推荐代码行数）。数据来源：TRAE、TRAE Plugin。
+        cue_code_accept_lines:
+          type: integer
+          format: int64
+          description: CUE 提供且被采纳的代码建议所包含的总代码行数（CUE 采纳代码行数）。数据来源：TRAE、TRAE Plugin。
+        ai_commit_lines:
+          type: integer
+          format: int64
+          description: AI 生成的代码被提交到仓库的总行数。数据来源：TRAE、TRAE Plugin。查询范围内仅含原有口径上报数据时按原有口径计算；同时包含原有口径与 Git AI 口径数据时，聚合整个查询范围的数据后再计算。
+        non_ai_commit_lines:
+          type: integer
+          format: int64
+          description: 非 AI 生成的代码被提交到仓库的总行数。数据来源：TRAE、TRAE Plugin。查询范围内仅含原有口径上报数据时按原有口径计算；同时包含原有口径与 Git AI 口径数据时，聚合整个查询范围的数据后再计算。
+        total_commit_lines:
+          type: integer
+          format: int64
+          description: 提交到仓库的总代码行数。数据来源：TRAE、TRAE Plugin。查询范围内仅含原有口径上报数据时按原有口径计算；同时包含原有口径与 Git AI 口径数据时，聚合整个查询范围的数据后再计算。
+        total_code_gen_lines:
+          type: integer
+          format: int64
+          description: TRAE、TRAE Plugin 中 Agent 和 CUE 推荐的代码行数，加上 TRAE CLI 采纳的代码行数。计算公式：`agent_code_gen_lines` + `cue_code_gen_lines` + `cli_code_accept_lines`。数据来源：TRAE、TRAE Plugin、TRAE CLI（0.218.0 及以上版本）。
+        total_code_accept_lines:
+          type: integer
+          format: int64
+          description: TRAE、TRAE Plugin 中 Agent 和 CUE 推荐且被采纳的代码行数，加上 TRAE CLI 采纳的代码行数。计算公式：`agent_code_accept_lines` + `cue_code_accept_lines` + `cli_code_accept_lines`。数据来源：TRAE、TRAE Plugin、TRAE CLI（0.218.0 及以上版本）。
+        agent_code_gen_lines:
+          type: integer
+          format: int64
+          description: 在 Agent 问答功能中，AI 提供的代码建议所包含的总代码行数（Agent 推荐代码行数）。数据来源：TRAE、TRAE Plugin。
+        agent_code_accept_lines:
+          type: integer
+          format: int64
+          description: 在 Agent 问答功能中，AI 提供且被采纳的代码建议所包含的总代码行数（Agent 采纳代码行数）。数据来源：TRAE、TRAE Plugin。
+        total_requests:
+          type: integer
+          format: int64
+          description: 总问答次数。数据来源：TRAE、TRAE Plugin、TRAE CLI、TraeWork 桌面版与网页版、TRAE 移动端。注意：企业接口（`GET /openapi/v1/statistics/core-metrics`）仅在 `daily_trend` 中返回该字段，汇总 `metrics` 中不返回。
+        chat_requests:
+          type: integer
+          format: int64
+          description: 与内置智能体 “Chat” 产生的问答次数。数据来源：TRAE、TRAE Plugin。
+        agent_requests:
+          type: integer
+          format: int64
+          description: 与 Agent 产生的问答次数，包含：在 TRAE 中与内置智能体 “Agent”、“SOLO Agent” 以及自定义智能体产生的问答次数；在 TRAE Plugin 中与内置智能体 “Agent” 与自定义智能体产生的问答次数。
+        agent_accepted_requests:
+          type: integer
+          format: int64
+          description: Agent 输出被采纳的次数，包含：在 TRAE 中内置智能体 “Agent”、“SOLO Agent” 以及自定义智能体的输出被采纳的次数；在 TRAE Plugin 中内置智能体 “Agent” 与自定义智能体的输出被采纳的次数。
+        cli_requests:
+          type: integer
+          format: int64
+          description: 在 TRAE CLI 中产生的问答次数。
+        cli_code_accept_lines:
+          type: integer
+          format: int64
+          description: 在 TRAE CLI 中，AI 生成的代码被采纳的总行数。CLI 中推荐即采纳，因此该值也等于 CLI 推荐的代码行数。数据来源：TRAE CLI（0.218.0 及以上版本）。
+        work_requests:
+          type: integer
+          format: int64
+          description: 在 TraeWork 桌面版与网页版，以及 TRAE 移动端中产生的问答次数。
+    StatisticsAiDailyMetrics:
+      type: object
+      description: 单日的 AI 使用指标，字段同 `StatisticsAiMetrics`，另含 `date`。
+      properties:
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 日期。格式：YYYY-MM-DD。
+          example: 2026-08-01
+        ai_generation_rate:
+          type: number
+          format: double
+          description: AI 生成代码在总代码产出中的占比（%）。计算公式：（`ai_generated_code_lines` ÷ 期间内生成的总代码行数）× 100%。数据来源：TRAE、TRAE Plugin。
+        ai_contribution_rate:
+          type: number
+          format: double
+          description: AI 代码贡献率，即最终提交到仓库的代码中 AI 生成代码的占比（%）。计算公式：（`ai_commit_lines` ÷ `total_commit_lines`）× 100%。数据来源：TRAE、TRAE Plugin。
+        ai_generated_code_lines:
+          type: integer
+          format: int64
+          description: 在问答和自动补全功能中，AI 生成的代码总行数。数据来源：TRAE、TRAE Plugin。
+        chat_code_gen_lines:
+          type: integer
+          format: int64
+          description: 在问答功能中，AI 生成的总代码行数。数据来源：TRAE、TRAE Plugin。
+        chat_code_accept_lines:
+          type: integer
+          format: int64
+          description: 在问答功能中，AI 生成的代码被采纳的总行数。数据来源：TRAE、TRAE Plugin。
+        cue_recommend_count:
+          type: integer
+          format: int64
+          description: CUE 提供代码建议的总次数。数据来源：TRAE、TRAE Plugin。
+        cue_recommend_accepted:
+          type: integer
+          format: int64
+          description: CUE 提供的代码建议被采纳的总次数。数据来源：TRAE、TRAE Plugin。
+        cue_code_gen_lines:
+          type: integer
+          format: int64
+          description: CUE 提供的代码建议所包含的总代码行数（CUE 推荐代码行数）。数据来源：TRAE、TRAE Plugin。
+        cue_code_accept_lines:
+          type: integer
+          format: int64
+          description: CUE 提供且被采纳的代码建议所包含的总代码行数（CUE 采纳代码行数）。数据来源：TRAE、TRAE Plugin。
+        ai_commit_lines:
+          type: integer
+          format: int64
+          description: AI 生成的代码被提交到仓库的总行数。数据来源：TRAE、TRAE Plugin。查询范围内仅含原有口径上报数据时按原有口径计算；同时包含原有口径与 Git AI 口径数据时，聚合整个查询范围的数据后再计算。
+        non_ai_commit_lines:
+          type: integer
+          format: int64
+          description: 非 AI 生成的代码被提交到仓库的总行数。数据来源：TRAE、TRAE Plugin。查询范围内仅含原有口径上报数据时按原有口径计算；同时包含原有口径与 Git AI 口径数据时，聚合整个查询范围的数据后再计算。
+        total_commit_lines:
+          type: integer
+          format: int64
+          description: 提交到仓库的总代码行数。数据来源：TRAE、TRAE Plugin。查询范围内仅含原有口径上报数据时按原有口径计算；同时包含原有口径与 Git AI 口径数据时，聚合整个查询范围的数据后再计算。
+        total_code_gen_lines:
+          type: integer
+          format: int64
+          description: TRAE、TRAE Plugin 中 Agent 和 CUE 推荐的代码行数，加上 TRAE CLI 采纳的代码行数。计算公式：`agent_code_gen_lines` + `cue_code_gen_lines` + `cli_code_accept_lines`。数据来源：TRAE、TRAE Plugin、TRAE CLI（0.218.0 及以上版本）。
+        total_code_accept_lines:
+          type: integer
+          format: int64
+          description: TRAE、TRAE Plugin 中 Agent 和 CUE 推荐且被采纳的代码行数，加上 TRAE CLI 采纳的代码行数。计算公式：`agent_code_accept_lines` + `cue_code_accept_lines` + `cli_code_accept_lines`。数据来源：TRAE、TRAE Plugin、TRAE CLI（0.218.0 及以上版本）。
+        agent_code_gen_lines:
+          type: integer
+          format: int64
+          description: 在 Agent 问答功能中，AI 提供的代码建议所包含的总代码行数（Agent 推荐代码行数）。数据来源：TRAE、TRAE Plugin。
+        agent_code_accept_lines:
+          type: integer
+          format: int64
+          description: 在 Agent 问答功能中，AI 提供且被采纳的代码建议所包含的总代码行数（Agent 采纳代码行数）。数据来源：TRAE、TRAE Plugin。
+        total_requests:
+          type: integer
+          format: int64
+          description: 总问答次数。数据来源：TRAE、TRAE Plugin、TRAE CLI、TraeWork 桌面版与网页版、TRAE 移动端。注意：企业接口（`GET /openapi/v1/statistics/core-metrics`）仅在 `daily_trend` 中返回该字段，汇总 `metrics` 中不返回。
+        chat_requests:
+          type: integer
+          format: int64
+          description: 与内置智能体 “Chat” 产生的问答次数。数据来源：TRAE、TRAE Plugin。
+        agent_requests:
+          type: integer
+          format: int64
+          description: 与 Agent 产生的问答次数，包含：在 TRAE 中与内置智能体 “Agent”、“SOLO Agent” 以及自定义智能体产生的问答次数；在 TRAE Plugin 中与内置智能体 “Agent” 与自定义智能体产生的问答次数。
+        agent_accepted_requests:
+          type: integer
+          format: int64
+          description: Agent 输出被采纳的次数，包含：在 TRAE 中内置智能体 “Agent”、“SOLO Agent” 以及自定义智能体的输出被采纳的次数；在 TRAE Plugin 中内置智能体 “Agent” 与自定义智能体的输出被采纳的次数。
+        cli_requests:
+          type: integer
+          format: int64
+          description: 在 TRAE CLI 中产生的问答次数。
+        cli_code_accept_lines:
+          type: integer
+          format: int64
+          description: 在 TRAE CLI 中，AI 生成的代码被采纳的总行数。CLI 中推荐即采纳，因此该值也等于 CLI 推荐的代码行数。数据来源：TRAE CLI（0.218.0 及以上版本）。
+        work_requests:
+          type: integer
+          format: int64
+          description: 在 TraeWork 桌面版与网页版，以及 TRAE 移动端中产生的问答次数。
+    StatisticsMcpUsage:
+      type: object
+      description: MCP 使用排行条目。
+      properties:
+        name:
+          type: string
+          description: MCP 的名称。
+        use_count:
+          type: integer
+          format: int64
+          description: MCP 被调用的次数。
+    GetActiveUserCountResponse:
+      type: object
+      description: 获取活跃成员数的响应。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetActiveUserCountData"
+    GetActiveUserCountData:
+      type: object
+      properties:
+        total_active_users:
+          type: integer
+          format: int64
+          description: 所有客户端去重后的活跃成员总数。同一成员在多个客户端上活跃只计算一次。
+        ide_active_users:
+          type: integer
+          format: int64
+          description: TRAE 中的活跃成员数。
+        plugin_active_users:
+          type: integer
+          format: int64
+          description: TRAE Plugin 中的活跃成员数。
+        cli_active_users:
+          type: integer
+          format: int64
+          description: TRAE CLI 中的活跃成员数。
+        solo_desktop_code_active_users:
+          type: integer
+          format: int64
+          description: TraeWork 桌面版 Code 模式中的活跃成员数。
+        solo_desktop_work_active_users:
+          type: integer
+          format: int64
+          description: TraeWork 桌面版 Work 模式中的活跃成员数。
+        solo_web_code_active_users:
+          type: integer
+          format: int64
+          description: TraeWork 网页版 Code 模式中的活跃成员数。
+        solo_web_work_active_users:
+          type: integer
+          format: int64
+          description: TraeWork 网页版 Work 模式中的活跃成员数。
+    GetEnterpriseAiMetricsResponse:
+      type: object
+      description: 获取企业的 AI 使用数据的响应。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetEnterpriseAiMetricsData"
+    GetEnterpriseAiMetricsData:
+      type: object
+      properties:
+        metrics:
+          $ref: "#/components/schemas/StatisticsAiMetrics"
+        daily_trend:
+          type: array
+          description: 按天拆分的逐日数据。
+          items:
+            $ref: "#/components/schemas/StatisticsAiDailyMetrics"
+    GetDepartmentAiMetricsRequest:
+      type: object
+      required:
+        - start_date
+        - end_date
+        - department_ids
+      properties:
+        start_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 开始日期。格式：YYYY-MM-DD。
+          example: 2026-08-01
+        end_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 结束日期。格式：YYYY-MM-DD。
+          example: 2026-08-15
+        timezone:
+          type: string
+          default: Asia/Shanghai
+          description: 时区，需使用 IANA 时区名称（如 `Asia/Shanghai`）。
+          example: Asia/Shanghai
+        department_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+          description: 目标部门的 ID 列表，1 至 100 个。部门 ID 可通过「获取单个父部门下的子部门」或「按关键字搜索部门」接口获取。
+          example:
+            - "20001"
+        include_subtree:
+          type: boolean
+          nullable: true
+          default: true
+          description: 是否包含目标部门所有后代部门的数据：`true` / `null` / 省略 表示包含所有后代部门；`false` 仅包含目标部门。
+      example:
+        start_date: 2026-08-01
+        end_date: 2026-08-15
+        department_ids:
+          - "20001"
+        include_subtree: false
+    GetDepartmentAiMetricsResponse:
+      type: object
+      description: 获取部门的 AI 使用数据的响应。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetDepartmentAiMetricsData"
+    GetDepartmentAiMetricsData:
+      type: object
+      properties:
+        departments:
+          type: array
+          description: 部门维度的结果列表。
+          items:
+            $ref: "#/components/schemas/StatisticsDepartmentAiMetrics"
+    StatisticsDepartmentAiMetrics:
+      type: object
+      description: 单个部门的 AI 使用数据。
+      properties:
+        department_id:
+          type: string
+          description: 部门的 ID，以十进制字符串返回。
+        department_name:
+          type: string
+          description: 部门的名称。
+        full_path:
+          type: string
+          description: 部门的完整归属路径，各级部门名称以 `/` 分隔。
+        metrics:
+          $ref: "#/components/schemas/StatisticsAiMetrics"
+        daily_trend:
+          type: array
+          description: 部门的逐日数据。
+          items:
+            $ref: "#/components/schemas/StatisticsAiDailyMetrics"
+    GetUserAiMetricsRequest:
+      type: object
+      description: "`user_ids` 与 `emails` 至少传入一个。"
+      required:
+        - start_date
+        - end_date
+      properties:
+        start_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 开始日期。格式：YYYY-MM-DD。
+          example: 2026-08-01
+        end_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 结束日期。格式：YYYY-MM-DD。
+          example: 2026-08-02
+        timezone:
+          type: string
+          default: Asia/Shanghai
+          description: 时区，需使用 IANA 时区名称（如 `Asia/Shanghai`）。
+          example: Asia/Shanghai
+        user_ids:
+          type: array
+          items:
+            type: string
+          description: 目标成员的 ID 列表。条件必填：与 `emails` 至少传一个；去重后 `user_ids` 与 `emails` 元素总数不超过 100。成员 ID 可通过「获取成员列表」接口获取。
+          example:
+            - "123456"
+        emails:
+          type: array
+          items:
+            type: string
+            format: email
+          description: 目标成员的邮箱列表。条件必填：与 `user_ids` 至少传一个；去重后 `user_ids` 与 `emails` 元素总数不超过 100。成员邮箱可通过「获取成员列表」接口获取。
+          example:
+            - alice@example.com
+        use_git_ai:
+          type: boolean
+          default: false
+          description: 是否按 Git AI 统计口径返回代码贡献数据：`true` 按 Git AI 统计口径；`false` 按原有统计口径。
+      example:
+        start_date: 2026-08-01
+        end_date: 2026-08-02
+        user_ids:
+          - "123456"
+        use_git_ai: true
+    GetUserAiMetricsResponse:
+      type: object
+      description: 获取成员的 AI 使用数据的响应。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetUserAiMetricsData"
+    GetUserAiMetricsData:
+      type: object
+      properties:
+        users:
+          type: array
+          description: 成员维度的结果列表。
+          items:
+            $ref: "#/components/schemas/StatisticsUserAiMetrics"
+    StatisticsUserAiMetrics:
+      type: object
+      description: 单个成员的 AI 使用数据。
+      properties:
+        user_id:
+          type: integer
+          format: int64
+          description: 成员的 ID（数值）。
+        user_id_str:
+          type: string
+          description: 成员 ID 的字符串形式。
+        email:
+          type: string
+          description: 成员的邮箱。
+        account_type:
+          $ref: "#/components/schemas/StatisticsAccountType"
+        metrics:
+          $ref: "#/components/schemas/StatisticsAiMetrics"
+        daily_trend:
+          type: array
+          description: 成员的逐日数据。
+          items:
+            $ref: "#/components/schemas/StatisticsAiDailyMetrics"
+    GetEnterpriseMcpRankingResponse:
+      type: object
+      description: 获取企业的 MCP 使用排行的响应。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetEnterpriseMcpRankingData"
+    GetEnterpriseMcpRankingData:
+      type: object
+      properties:
+        mcp_list:
+          type: array
+          description: MCP 使用排行列表。
+          items:
+            $ref: "#/components/schemas/StatisticsMcpUsage"
+    GetDepartmentMcpRankingRequest:
+      type: object
+      required:
+        - start_date
+        - end_date
+        - department_ids
+      properties:
+        start_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 开始日期。格式：YYYY-MM-DD。
+          example: 2026-08-01
+        end_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 结束日期。格式：YYYY-MM-DD。
+          example: 2026-08-02
+        timezone:
+          type: string
+          default: Asia/Shanghai
+          description: 时区，需使用 IANA 时区名称（如 `Asia/Shanghai`）。
+          example: Asia/Shanghai
+        department_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+          description: 目标部门的 ID 列表，1 至 100 个。部门 ID 可通过「获取单个父部门下的子部门」或「按关键字搜索部门」接口获取。
+          example:
+            - "20001"
+        include_subtree:
+          type: boolean
+          nullable: true
+          default: true
+          description: 是否包含目标部门所有后代部门的数据：`true` / `null` / 省略 表示包含所有后代部门；`false` 仅包含目标部门。
+        top_n:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          default: 20
+          description: 返回使用量排行前 `top_n` 的 MCP。取值范围：[1, 100]。
+      example:
+        start_date: 2026-08-01
+        end_date: 2026-08-02
+        department_ids:
+          - "20001"
+    GetDepartmentMcpRankingResponse:
+      type: object
+      description: 获取部门的 MCP 使用排行的响应。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetDepartmentMcpRankingData"
+    GetDepartmentMcpRankingData:
+      type: object
+      properties:
+        department_mcp_list:
+          type: array
+          description: 部门维度的结果列表。
+          items:
+            $ref: "#/components/schemas/StatisticsDepartmentMcpRanking"
+    StatisticsDepartmentMcpRanking:
+      type: object
+      description: 单个部门的 MCP 使用排行。
+      properties:
+        department_id:
+          type: string
+          description: 部门的 ID。
+        department_name:
+          type: string
+          description: 部门的名称。
+        full_path:
+          type: string
+          description: 部门的完整归属路径，各级部门名称以 `/` 分隔。
+        mcp_list:
+          type: array
+          description: 该部门的 MCP 使用排行列表，按 `use_count` 降序，调用次数相同时按 `name` 升序。
+          items:
+            $ref: "#/components/schemas/StatisticsMcpUsage"
+    GetUserMcpRankingRequest:
+      type: object
+      description: "`user_ids` 与 `emails` 至少传入一个。"
+      required:
+        - start_date
+        - end_date
+      properties:
+        start_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 开始日期。格式：YYYY-MM-DD。
+          example: 2026-08-01
+        end_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 结束日期。格式：YYYY-MM-DD。
+          example: 2026-08-02
+        timezone:
+          type: string
+          default: Asia/Shanghai
+          description: 时区，需使用 IANA 时区名称（如 `Asia/Shanghai`）。
+          example: Asia/Shanghai
+        user_ids:
+          type: array
+          items:
+            type: string
+          description: 成员的 ID 列表。条件必填：与 `emails` 至少传一个；去重后 `user_ids` 与 `emails` 元素总数不超过 100。成员 ID 可通过「获取成员列表」接口获取。
+          example:
+            - "123456"
+        emails:
+          type: array
+          items:
+            type: string
+            format: email
+          description: 成员的邮箱列表。条件必填：与 `user_ids` 至少传一个；去重后 `user_ids` 与 `emails` 元素总数不超过 100。成员邮箱可通过「获取成员列表」接口获取。
+          example:
+            - alice@example.com
+        top_n:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          default: 20
+          description: 返回使用量排行前 `top_n` 的 MCP。取值范围：[1, 100]。
+      example:
+        start_date: 2026-08-01
+        end_date: 2026-08-02
+        emails:
+          - alice@example.com
+        top_n: 10
+    GetUserMcpRankingResponse:
+      type: object
+      description: 获取成员的 MCP 使用排行的响应。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetUserMcpRankingData"
+    GetUserMcpRankingData:
+      type: object
+      properties:
+        user_mcp_list:
+          type: array
+          description: 按成员组织的 MCP 使用排行列表。
+          items:
+            $ref: "#/components/schemas/StatisticsUserMcpRanking"
+    StatisticsUserMcpRanking:
+      type: object
+      description: 单个成员的 MCP 使用排行。
+      properties:
+        user_id:
+          type: string
+          description: 成员的 ID（该接口以字符串返回）。
+        email:
+          type: string
+          description: 成员的邮箱。
+        account_type:
+          $ref: "#/components/schemas/StatisticsAccountType"
+        mcp_list:
+          type: array
+          description: 该成员的 MCP 使用排行数据。
+          items:
+            $ref: "#/components/schemas/StatisticsMcpUsage"
+    GetCommitAiContributionRequest:
+      type: object
+      required:
+        - start_date
+        - end_date
+      properties:
+        start_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 开始日期。格式：YYYY-MM-DD。
+          example: 2026-08-01
+        end_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 结束日期。格式：YYYY-MM-DD。
+          example: 2026-08-07
+        timezone:
+          type: string
+          default: Asia/Shanghai
+          description: 时区，需使用 IANA 时区名称（如 `Asia/Shanghai`）。
+          example: Asia/Shanghai
+        repo_urls:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+          description: 仓库 URL 列表，用于筛选指定仓库，最多 100 个。未传入时查询企业下所有仓库。
+        commit_ids:
+          type: array
+          items:
+            type: string
+          description: 提交 ID 列表，用于筛选指定提交记录。
+        author_emails:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+          description: 提交者邮箱列表，用于筛选指定提交者，最多 100 个。
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+          default: 1
+          description: 页码，从 1 开始。
+        page_size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 500
+          default: 100
+          description: 每页数量，最大为 500。
+      example:
+        start_date: 2026-08-01
+        end_date: 2026-08-07
+        repo_urls:
+          - https://git.example.com/org/trae-server
+        commit_ids:
+          - a1b2c3d4e5f60789xxxxxx1234567890abcdef12
+        author_emails:
+          - name@example.com
+        page: 1
+        page_size: 100
+    GetCommitAiContributionResponse:
+      type: object
+      description: 按 Commit 获取 AI 贡献率的响应（分页）。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetCommitAiContributionData"
+    GetCommitAiContributionData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 按提交记录维度返回的查询结果。
+          items:
+            $ref: "#/components/schemas/StatisticsCommitAiContribution"
+        pagination:
+          $ref: "#/components/schemas/TraePagination"
+    StatisticsCommitAiContribution:
+      type: object
+      description: 单个提交记录的 AI 代码贡献数据。
+      properties:
+        commit_id:
+          type: string
+          description: 提交哈希。
+        repo_url:
+          type: string
+          description: 仓库 URL。
+        email:
+          type: string
+          description: 提交者邮箱。
+        user_id:
+          type: integer
+          format: int64
+          description: 成员的 ID。
+        commit_time:
+          type: integer
+          format: int64
+          description: 提交时间，Unix 毫秒时间戳。
+        ai_commit_lines:
+          type: integer
+          format: int64
+          description: 该提交中由 TRAE AI 生成的代码行数，包括代码补全、内置智能体 Chat 和 Agent 以及自定义智能体生成的代码行数。
+        non_ai_commit_lines:
+          type: integer
+          format: int64
+          description: 该提交中非 TRAE AI 生成的代码行数，包括人工编写的代码行，以及未识别到是人工还是其他 AI 工具生成的代码行。
+        total_commit_lines:
+          type: integer
+          format: int64
+          description: 该提交包含的代码总行数，即 `ai_commit_lines` 与 `non_ai_commit_lines` 之和。
+        ai_contribution_rate:
+          type: number
+          format: double
+          description: 该提交的 AI 代码贡献率（%）。计算公式：`ai_commit_lines` ÷ `total_commit_lines` × 100%。
+        abnormal_commit:
+          type: boolean
+          description: 该提交是否命中「异常 Commit 排除规则」：`true` 命中；`false` 未命中。
+    GetRepositoryAiContributionRequest:
+      type: object
+      description: "`repo_urls` 与 `repo_names` 不能同时传入；均未传入时返回企业下所有仓库的数据。"
+      required:
+        - start_date
+        - end_date
+      properties:
+        start_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 开始日期。格式：YYYY-MM-DD。
+          example: 2026-08-01
+        end_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 结束日期。格式：YYYY-MM-DD。
+          example: 2026-08-07
+        timezone:
+          type: string
+          default: Asia/Shanghai
+          description: 时区，需使用 IANA 时区名称（如 `Asia/Shanghai`）。
+          example: Asia/Shanghai
+        repo_urls:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+          description: 仓库 URL 列表，用于筛选指定仓库，最多 100 个，不能与 `repo_names` 同时传入。
+        repo_names:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+          description: 仓库名称列表，用于筛选指定仓库，最多 100 个，不能与 `repo_urls` 同时传入。
+        sort_by:
+          type: string
+          enum:
+            - ai_contribution_rate
+            - ai_commit_lines
+            - total_commit_lines
+          default: ai_contribution_rate
+          description: 排序字段。
+        order:
+          type: string
+          enum:
+            - asc
+            - desc
+          default: desc
+          description: 排序方向。
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+          default: 1
+          description: 页码，从 1 开始。
+        page_size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 500
+          default: 100
+          description: 每页数量，最大为 500。
+      example:
+        start_date: 2026-08-01
+        end_date: 2026-08-07
+        repo_urls:
+          - https://git.example.com/org/trae-server
+        sort_by: ai_contribution_rate
+        order: desc
+        page: 1
+        page_size: 100
+    GetRepositoryAiContributionResponse:
+      type: object
+      description: 按仓库获取 AI 贡献率的响应（分页）。
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识，用于问题排查与日志追踪。
+        data:
+          $ref: "#/components/schemas/GetRepositoryAiContributionData"
+    GetRepositoryAiContributionData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 按仓库维度返回的查询结果。
+          items:
+            $ref: "#/components/schemas/StatisticsRepositoryAiContribution"
+        pagination:
+          $ref: "#/components/schemas/TraePagination"
+    StatisticsRepositoryAiContribution:
+      type: object
+      description: 单个仓库的 AI 代码贡献数据。
+      properties:
+        repo_url:
+          type: string
+          description: 仓库 URL。
+        metrics:
+          $ref: "#/components/schemas/StatisticsRepositoryAiMetrics"
+    StatisticsRepositoryAiMetrics:
+      type: object
+      description: 仓库的 AI 代码贡献数据。
+      properties:
+        ai_contribution_rate:
+          type: number
+          format: double
+          description: AI 代码贡献率（%）。
+        ai_commit_lines:
+          type: integer
+          format: int64
+          description: AI 生成的代码被提交到仓库的总行数。
+        non_ai_commit_lines:
+          type: integer
+          format: int64
+          description: 非 AI 生成的代码被提交到仓库的总行数。
+        total_commit_lines:
+          type: integer
+          format: int64
+          description: 提交到仓库的总代码行数。

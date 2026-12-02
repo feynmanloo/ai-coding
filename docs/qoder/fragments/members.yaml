@@ -1,0 +1,1895 @@
+paths:
+  /v1/organizations/{organization_id}/members:
+    get:
+      operationId: listMembers
+      tags: [ Members ]
+      summary: 列出成员
+      description: |
+        分页获取组织下的成员列表，支持按用户 ID 或邮箱精确匹配。
+
+        - `userId` 必须是非空的标准 UUID，不能与 `email` 同时使用（否则返回 `InvalidParameter`）。
+        - 按 `userId` 或 `email` 精确匹配时，最多返回一个成员且不返回新的 `nextToken`；没有匹配成员时返回 `200 OK` 和空 `members` 数组。
+        - 部分成员记录可能不返回 `email` 字段。
+        - 未返回 `nextToken` 表示已到最后一页。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: userId
+          in: query
+          required: false
+          description: 按用户 UUID 精确匹配（必须是非空的标准 UUID），不能与 `email` 同时使用。
+          schema:
+            type: string
+        - name: email
+          in: query
+          required: false
+          description: 邮箱精准查询。
+          schema:
+            type: string
+        - name: includeDeleted
+          in: query
+          required: false
+          description: 设为 `true` 可包含已移除的成员。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListMembersResponse'
+              example:
+                members:
+                  - id: member_abc123
+                    userId: 550e8400-e29b-41d4-a716-446655440000
+                    name: 张三
+                    email: zhangsan@example.com
+                    role: org_admin
+                    status: ENABLED
+                    joinedAt: '2025-06-01T08:00:00Z'
+                  - id: member_ghi789
+                    userId: 550e8400-e29b-41d4-a716-446655440001
+                    name: 王五
+                    role: org_member
+                    status: ENABLED
+                    joinedAt: '2025-07-10T14:30:00Z'
+                maxResults: 20
+                nextToken: eyJwYWdlIjogMn0=
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members list
+      x-cli-access: read
+    post:
+      operationId: createMember
+      tags: [ Members ]
+      summary: 创建成员
+      description: |
+        创建新用户并加入当前组织，自动分配席位。邮箱未注册时创建新账号；邮箱已注册且当前未加入任何组织时，复用已有账号，不修改已有账号的密码。
+        通过邮件邀请用户自行注册或登录并加入组织，请使用「批量创建邮件邀请」。
+
+        错误码：
+        - 400 `InvalidParameter`：`email` 或 `name` 缺失或非法
+        - 400 `InvalidPassword`：密码缺失或不符合强度要求
+        - 400 `InvalidRole`：角色不是 `org_member`、`org_admin`、`org_config_admin` 或 `org_directory`
+        - 400 `EmailDomainRequired`：组织未配置已验证且启用的邮箱域名
+        - 400 `EmailDomainNotSupported`：邮箱域名未在组织中启用
+        - 400 `InsufficientSeats`：组织没有可用席位
+        - 409 `EmailAlreadyExists`：邮箱已经注册
+        - 409 `OrgInvitationUserAlreadyInOrg`：用户已是本组织成员
+        - 409 `OrgInvitationUserInOtherOrg`：用户已是其他组织成员
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMemberRequest'
+            example:
+              email: alice@example.com
+              name: Alice
+              password: StrongPassword123!
+              role: org_member
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateMemberResponse'
+              example:
+                member:
+                  id: member_abc123
+                  userId: 550e8400-e29b-41d4-a716-446655440000
+                  name: Alice
+                  email: alice@example.com
+                  role: org_member
+                  status: ENABLED
+                  joinedAt: '2026-05-23T08:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members create
+      x-cli-access: write
+  /v1/organizations/{organization_id}/members/{member_id}:
+    get:
+      operationId: getMember
+      tags: [ Members ]
+      summary: 获取成员详情
+      description: 获取单个成员的详细信息。会自动包含已删除成员（已删除成员 `status` 为 `DELETED` 并返回 `deletedAt`）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/MemberId'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+              example:
+                id: member_abc123
+                userId: 550e8400-e29b-41d4-a716-446655440000
+                name: 张三
+                email: zhangsan@example.com
+                role: org_admin
+                status: ENABLED
+                joinedAt: '2025-06-01T08:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members get
+      x-cli-access: read
+    delete:
+      operationId: deleteMember
+      tags: [ Members ]
+      summary: 删除成员
+      description: |
+        将成员从组织中移除。移除前会检查成员在当前计费周期内是否有使用量：有使用量时席位释放需等到周期结束；无使用量时席位可立即释放。
+
+        错误码：
+        - 404 `UserNotTeamMember`：成员不属于该团队
+        - 400 `InsufficientMembers`：组织成员数量不能低于最低要求
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/MemberId'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteMemberResponse'
+              example:
+                id: member_abc123
+                hasBillingCycleUsage: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members delete
+      x-cli-access: write
+  /v1/organizations/{organization_id}/members/statistics:
+    get:
+      operationId: getMemberStatistics
+      tags: [ Members ]
+      summary: 获取成员统计
+      description: 获取组织成员相关的统计数据（成员数量、席位使用等）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberStatistics'
+              example:
+                totalMembers: 50
+                billableMembers: 45
+                adminMembers: 3
+                purchasedSeats: 100
+                remainingSeats: 55
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members stats
+      x-cli-access: read
+  /v1/organizations/{organization_id}/members/{member_id}/quota:
+    get:
+      operationId: getMemberQuota
+      tags: [ Members ]
+      summary: 获取成员用量
+      description: |
+        查询指定成员的完整使用情况，包括 Plan 配额、资源包配额、总计配额，以及成员共享额度上限和用量。
+
+        - `sharedQuota` 表示成员共享额度上限和用量，`-1` 表示不限制。
+        - `status` 为 `restricted` 表示成员使用受限。
+        - 成员没有资源包时，`resourcePackageQuota` 不返回。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/MemberId'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberQuota'
+              example:
+                userId: user_abc123
+                planQuota:
+                  quotaSummary:
+                    usedValue: 350.5
+                    limitValue: 1000.0
+                    unit: credits
+                resourcePackageQuota:
+                  quotaSummary:
+                    usedValue: 100.0
+                    limitValue: 500.0
+                    unit: credits
+                totalQuota:
+                  quotaSummary:
+                    usedValue: 450.5
+                    limitValue: 1500.0
+                    unit: credits
+                sharedQuota:
+                  quotaSummary:
+                    usedValue: 200.0
+                    limitValue: 1000.0
+                    unit: credits
+                lastResetAt: '2026-03-01T00:00:00Z'
+                nextResetAt: '2026-04-01T00:00:00Z'
+                status: active
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members quota get
+      x-cli-access: read
+  /v1/organizations/{organization_id}/members/batchGetQuota:
+    post:
+      operationId: batchGetMemberQuota
+      tags: [ Members ]
+      summary: 批量获取成员用量
+      description: |
+        一次查询多个成员的额度与使用情况。查询范围与「获取成员用量」一致。
+
+        - `quotas` 数组与 `memberIds` 的顺序一致，重复的成员 ID 也会按原顺序返回。
+        - 成员没有额度记录时，该项仅返回 `memberId` 和 `userId`。
+        - 只要有任一成员不属于该组织，整个请求返回 `404 NotFound`，不会部分成功。
+
+        错误码：400 `InvalidBatchQuotaRequest`（JSON 请求体格式无效）、`EmptyMemberIDs`、`TooManyMemberIDs`、`EmptyMemberIDAtIndex`；404 `NotFound`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchGetMemberQuotaRequest'
+            example:
+              memberIds: [ member_abc123, member_def456 ]
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchGetMemberQuotaResponse'
+              example:
+                quotas:
+                  - memberId: member_abc123
+                    userId: user_abc123
+                    planQuota:
+                      quotaSummary:
+                        usedValue: 350.5
+                        limitValue: 1000.0
+                        unit: credits
+                    resourcePackageQuota:
+                      quotaSummary:
+                        usedValue: 100.0
+                        limitValue: 500.0
+                        unit: credits
+                    totalQuota:
+                      quotaSummary:
+                        usedValue: 450.5
+                        limitValue: 1500.0
+                        unit: credits
+                    sharedQuota:
+                      quotaSummary:
+                        usedValue: 200.0
+                        limitValue: 1000.0
+                        unit: credits
+                    lastResetAt: '2026-03-01T00:00:00Z'
+                    nextResetAt: '2026-04-01T00:00:00Z'
+                    status: active
+                  - memberId: member_def456
+                    userId: user_def456
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members quota batch-get
+      x-cli-access: read
+  /v1/organizations/{organization_id}/members/{member_id}/addon-cap:
+    put:
+      operationId: updateMemberAddOnCap
+      tags: [ Members ]
+      summary: 更新成员 Add-On Cap
+      description: |
+        更新成员的 Shared Add-On 额度上限（基于 Big Model Credits 配额）。`addOnCap` 为 `null` 表示不限制，`0` 表示禁用。
+
+        错误码：400 `InvalidAddOnCapFormat`（addOnCap 格式无效）；404 `UserNotTeamMember`（成员不属于该团队）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/MemberId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberAddOnCapRequest'
+            examples:
+              setCap:
+                summary: 设置额度上限
+                value:
+                  addOnCap: 1000
+              unlimited:
+                summary: 设置为不限制
+                value:
+                  addOnCap: null
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberAddOnCap'
+              example:
+                memberId: member_abc123
+                email: zhangsan@example.com
+                addOnCap: 1000
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members addon-cap set
+      x-cli-access: write
+  /v1/organizations/{organization_id}/batchUpdateAddOnCap:
+    post:
+      operationId: batchUpdateMemberAddOnCap
+      tags: [ Members ]
+      summary: 批量更新成员 Add-On Cap
+      description: |
+        批量更新指定成员的 Shared Add-On 额度上限（基于 Big Model Credits 配额）。单次请求最多 100 个成员，所有成员设置为相同的额度上限。`addOnCap` 为 `null` 表示不限制，`0` 表示禁用。
+
+        响应 `members` 与请求中 `memberIds` 顺序一致；成员之前未设置限制（无限制）时，不返回 `previousAddOnCap`。
+
+        错误码（400）：`InvalidAddOnCapFormat`、`InvalidBatchAddOnCapRequest`（JSON 请求体格式无效）、`EmptyMemberIDs`、`TooManyMemberIDs`、`EmptyMemberIDAtIndex`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchUpdateMemberAddOnCapRequest'
+            examples:
+              setCap:
+                summary: 批量设置额度上限
+                value:
+                  addOnCap: 1000
+                  memberIds: [ member_abc123, member_def456 ]
+              unlimited:
+                summary: 批量设置为不限制
+                value:
+                  addOnCap: null
+                  memberIds: [ member_abc123 ]
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchUpdateMemberAddOnCapResponse'
+              example:
+                members:
+                  - memberId: member_abc123
+                    previousAddOnCap: 500
+                  - memberId: member_def456
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members addon-cap batch-set
+      x-cli-access: write
+  /v1/organizations/{organization_id}/members/{member_id}/role:
+    put:
+      operationId: updateMemberRole
+      tags: [ Members ]
+      summary: 更新成员角色
+      description: |
+        将组织成员的角色设置为组织管理员、组织成员、Config Admin 或 Directory。适用于 CN / Global、Teams / Enterprise，复用管理台使用的 IAM 角色变更能力。
+
+        认证：API Key 必须属于路径指定的组织；服务账号凭证不能调用此接口。`member_id` 必须属于该组织。
+
+        `role` 不可省略、为 `null` 或为空字符串。不支持已废弃的 `org_free_member` 或其他角色。重复设置非计费角色时仍会执行 IAM 权益回收，可用于重试未完成的回收。
+
+        业务限制：
+        - 至少保留一名管理员（包括组织管理员和 Config Admin），具体角色切换限制与 Dashboard 共用 IAM 校验。
+        - 已移除的成员不能变更角色；其他不可用成员状态由 IAM 拒绝。
+        - Teams 升级 Enterprise 待生效期间禁止变更角色。
+        - Config Admin 和 Directory 的新分配要求组织已开启 DirectoryRole 灰度，未开启时返回 403。两者为非计费角色，切换后沿用 IAM 释放席位、清理计费权益及撤销会话的流程；转回计费角色需有可用席位，失败时沿用 IAM 补偿流程。特殊账号限制与 Dashboard 一致。
+
+        错误码：
+        - 400 `BadRequest`：请求体格式错误、成员 ID 无效或成员状态不允许变更
+        - 400 `InvalidRole`：角色缺失或不在允许范围内
+        - 400 `OrgMemberAdminCountLacked`：不能移除最后一名管理员角色
+        - 400 `OrganizationPendingUpgrade`：组织正在等待 Teams 升级 Enterprise 生效
+        - 401 `Unauthorized`：凭证缺失或无效
+        - 403 `Forbidden`：凭证无权限，或目标新角色未开启组织灰度
+        - 404 `UserNotTeamMember`：成员不存在、已移除或不属于该组织
+        - 500 `InternalError`：服务内部错误
+
+        其他 IAM 业务错误沿用标准 OpenAPI 错误响应。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: member_id
+          in: path
+          required: true
+          description: 成员 ID，可通过成员查询接口获取，不是用户 ID。
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRoleRequest'
+            example:
+              role: org_admin
+      responses:
+        '200':
+          description: 成功，直接返回更新后的成员详情，字段与获取成员详情接口一致。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+              example:
+                id: member_abc123
+                userId: 550e8400-e29b-41d4-a716-446655440000
+                name: Alice
+                email: alice@example.com
+                role: org_admin
+                status: ENABLED
+                joinedAt: '2026-09-01T08:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members update-role
+      x-cli-access: write
+  /v1/organizations/{organization_id}/members/{member_id}/profile:
+    put:
+      operationId: updateMemberProfile
+      tags: [ Members ]
+      summary: 更新成员名称
+      description: |
+        更新组织成员的当前显示名称。
+
+        业务限制：
+        - 仅支持修改该组织中未移除的成员；已停用成员仍可修改名称。
+        - 名称允许重复。提交与当前名称相同的值仍返回 `200 OK`。
+        - 仅修改关联账号的显示名称，不修改头像、邮箱、登录方式、角色或席位。
+        - 启用名称内容审核时，明确违反内容策略的名称会被拒绝。
+
+        错误码：
+        - 400 `BadRequest`：请求体格式错误、包含未知字段、请求体超过 16 KiB、ID 无效、名称不符合要求或名称内容违反策略
+        - 401 `Unauthorized`：凭证缺失、无效、已撤销或已过期
+        - 403 `Forbidden`：路径组织与 API Key 所属组织不一致，或凭证类型不支持
+        - 404 `NotFound`：成员不存在、已移除或不属于该组织
+        - 500 `InternalError`：服务内部错误
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: member_id
+          in: path
+          required: true
+          description: 成员 ID，可通过成员查询接口返回的 `id` 获取，不是 `userId`。
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberProfileRequest'
+            example:
+              name: Alice
+      responses:
+        '200':
+          description: 成功，返回本次修改的成员 ID、关联用户 ID 和修改后的显示名称。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateMemberProfileResponse'
+              example:
+                memberId: member_abc123
+                userId: user_abc123
+                name: Alice
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: members update-name
+      x-cli-access: write
+  /v1/organizations/{organization_id}/members/emailInvitations:
+    post:
+      operationId: batchCreateEmailInvitations
+      tags: [ Members ]
+      summary: 批量创建邮件邀请
+      description: |
+        邀请用户加入组织。当前通过邮件发送邀请，被邀请人通过邮件链接注册或登录后接受邀请。
+
+        前置条件：
+        - 创建、撤销、重发和删除邀请均受组织套餐限制。套餐过期、暂停、取消，或当前为已生效的免费套餐时，写操作会被拒绝（403 `OrganizationPlanExpired`）；列表查询仍可使用。
+        - 创建邀请时还需有可分配的席位。发送邀请不会预留席位，接受邀请时仍会检查并分配席位。
+        - 邮箱域名已由其他组织管理时，不能向该邮箱发送邀请。若部署启用了邮箱域名校验（默认关闭），目标组织还须有已验证且启用的邮箱域名，受邀邮箱须与之匹配。
+
+        支持部分成功。每个邮箱的失败原因放在 `failedEmails` 中；即使所有邮箱都失败，也可能返回 `200 OK`。请求参数或组织前置条件不满足时，整个请求返回错误。
+        根据 `reason` 解决失败原因后，通过创建接口重新提交需要重试的邮箱。不要重复提交已成功项；已有待接受邀请时，使用重发接口。
+
+        请求级错误码：400 `BadRequest`、`InvalidParameter`（邮箱列表为空、邀请人无效；`inviterId is required` 表示需显式传入邀请人）、`OrgEmailInvitationInviterNotFound`、`OrgEmailInvitationBatchSizeExceeded`、`OrgInvitationInsufficientSeats`、`OrgEmailInvitationNoVerifiedDomain`；403 `Forbidden`、`OrganizationPlanExpired`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchCreateEmailInvitationsRequest'
+            example:
+              emails: [ zhangsan@example.com, invalid-email ]
+              role: org_member
+      responses:
+        '200':
+          description: 成功（可能部分成功）。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchCreateEmailInvitationsResponse'
+              example:
+                invitations:
+                  - id: 660e8400-e29b-41d4-a716-446655440001
+                    organizationId: 550e8400-e29b-41d4-a716-446655440000
+                    email: zhangsan@example.com
+                    role: org_member
+                    status: PENDING
+                    expiresAt: '2026-10-22T08:00:00Z'
+                    batchId: 770e8400-e29b-41d4-a716-446655440002
+                    createdAt: '2026-10-15T08:00:00Z'
+                    updatedAt: '2026-10-15T08:00:00Z'
+                failedEmails:
+                  - email: invalid-email
+                    reason: invalid email format
+                totalSent: 1
+                totalFailed: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invitations send
+      x-cli-access: write
+    get:
+      operationId: listEmailInvitations
+      tags: [ Members ]
+      summary: 列出邮件邀请
+      description: |
+        分页列出组织的邮件邀请。列表查询不受组织套餐限制。
+
+        - `status` 不在枚举中，或 `batchId` 不是有效 UUID 时，返回 `400 BadRequest`。
+        - `maxResults` 默认 20，最大 100；可解析为 int32 的正整数超过 100 时取 100；非正数或无法解析为 int32 时使用 20。
+        - 有下一页时返回 `nextToken`，后续请求原样传回；最后一页省略该字段。空列表返回 `invitations: []`。无效的 `nextToken` 会回到第一页。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: status
+          in: query
+          required: false
+          description: 按邀请状态筛选。省略时查询全部状态。
+          schema:
+            $ref: '#/components/schemas/EmailInvitationStatus'
+        - name: batchId
+          in: query
+          required: false
+          description: 按创建响应中的批次 UUID 筛选。
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListEmailInvitationsResponse'
+              example:
+                invitations:
+                  - id: 660e8400-e29b-41d4-a716-446655440001
+                    organizationId: 550e8400-e29b-41d4-a716-446655440000
+                    email: zhangsan@example.com
+                    role: org_member
+                    status: PENDING
+                    expiresAt: '2026-10-22T08:00:00Z'
+                    batchId: 770e8400-e29b-41d4-a716-446655440002
+                    createdAt: '2026-10-15T08:00:00Z'
+                    updatedAt: '2026-10-15T08:00:00Z'
+                maxResults: 20
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invitations list
+      x-cli-access: read
+  /v1/organizations/{organization_id}/members/emailInvitations/{invitation_id}/cancel:
+    post:
+      operationId: cancelEmailInvitation
+      tags: [ Members ]
+      summary: 撤销邮件邀请
+      description: |
+        仅可撤销 `PENDING` 邀请。撤销后邀请失效，记录保留为 `CANCELLED`。无需请求体。
+        受组织套餐限制（套餐过期、暂停、取消或为已生效的免费套餐时返回 403 `OrganizationPlanExpired`）。
+
+        错误码：400 `OrgEmailInvitationCannotCancel`（邀请不是 `PENDING` 状态）、`OrgEmailInvitationOrgMismatch`（邀请不属于指定组织）、`InvalidParameter`（邀请 ID 无效）；404 `NotFound`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/EmailInvitationId'
+      responses:
+        '200':
+          description: 成功，`id` 为被撤销的邀请 ID。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelEmailInvitationResponse'
+              example:
+                id: 660e8400-e29b-41d4-a716-446655440001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invitations cancel
+      x-cli-access: write
+  /v1/organizations/{organization_id}/members/emailInvitations/{invitation_id}/resend:
+    post:
+      operationId: resendEmailInvitation
+      tags: [ Members ]
+      summary: 重发邮件邀请
+      description: |
+        无需请求体，仅支持 `EXPIRED` 状态。受组织套餐限制（403 `OrganizationPlanExpired`）。
+
+        - `EXPIRED`：创建新邀请，保留邮箱、角色和邀请人，重新检查创建前置条件。新邀请有新的 ID、链接和批次 ID，有效期为默认 168 小时。创建成功后尝试删除旧记录；旧记录删除失败不影响成功响应。后续操作使用响应中的新 ID。
+        - 重发依据邀请的 `status` 分支处理，状态刷新可能有延迟。若 `expiresAt` 已过但仍返回 `PENDING`，不能重发；需要新邀请时，先通过列表查询确认状态已变为 `EXPIRED`。已撤销的邀请不能重发。
+        - 发送失败不会作为该接口的错误返回，`200 OK` 不代表邮件已送达。
+
+        错误码：400 `OrgEmailInvitationStatusNotResendable`（不是 `EXPIRED` 状态）、`OrgEmailInvitationCannotResend`（过期邀请重建未成功）、`OrgEmailInvitationDomainOwnedByAnotherOrg`、`OrgEmailInvitationInviterNotFound`（原邀请人不存在）、`OrgEmailInvitationOrgMismatch`；订阅、席位等请求级失败直接返回对应错误码；404 `NotFound`。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/EmailInvitationId'
+      responses:
+        '200':
+          description: 成功，`invitation` 为本次使用的邀请对象（新 ID）。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResendEmailInvitationResponse'
+              example:
+                invitation:
+                  id: 660e8400-e29b-41d4-a716-446655440004
+                  organizationId: 550e8400-e29b-41d4-a716-446655440000
+                  email: zhangsan@example.com
+                  role: org_member
+                  status: PENDING
+                  expiresAt: '2026-10-22T08:00:00Z'
+                  batchId: 770e8400-e29b-41d4-a716-446655440002
+                  createdAt: '2026-10-15T08:00:00Z'
+                  updatedAt: '2026-10-15T08:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invitations resend
+      x-cli-access: write
+  /v1/organizations/{organization_id}/members/emailInvitations/{invitation_id}:
+    delete:
+      operationId: deleteEmailInvitation
+      tags: [ Members ]
+      summary: 删除邮件邀请
+      description: |
+        无需请求体，可删除任意状态的邀请记录。待接受的邀请同时失效。删除 `JOINED` 记录不会移除组织成员；移除成员请使用「删除成员」。
+        受组织套餐限制（403 `OrganizationPlanExpired`）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/EmailInvitationId'
+      responses:
+        '200':
+          description: 成功，`id` 为被删除的邀请 ID。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteEmailInvitationResponse'
+              example:
+                id: 660e8400-e29b-41d4-a716-446655440001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invitations delete
+      x-cli-access: write
+  /v1/organizations/{organization_id}/settings/invitationLink:
+    get:
+      operationId: getInvitationLinkSettings
+      tags: [ Members ]
+      summary: 获取邀请链接设置
+      description: |
+        查询邀请链接开关。未配置时，`enabled` 为 `false`。
+
+        适用于 Global。请使用目标组织的 API Key，服务账号凭证不能调用。组织套餐须支持邀请功能。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLinkSettings'
+              example:
+                enabled: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invite-link get
+      x-cli-access: read
+    put:
+      operationId: updateInvitationLinkSettings
+      tags: [ Members ]
+      summary: 更新邀请链接设置
+      description: |
+        启用或关闭邀请链接。关闭后，已有邀请码和申请仍保留。
+
+        适用于 Global。请使用目标组织的 API Key，服务账号凭证不能调用。组织套餐须支持邀请功能。
+
+        错误码：400 `BadRequest`（`enabled` 缺失、为 `null` 或格式无效）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInvitationLinkSettingsRequest'
+            example:
+              enabled: true
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLinkSettings'
+              example:
+                enabled: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invite-link update
+      x-cli-access: write
+  /v1/organizations/{organization_id}/invitationCode:
+    post:
+      operationId: createInvitationCode
+      tags: [ Members ]
+      summary: 创建邀请码
+      description: |
+        创建邀请码。需先开启邀请链接，最多可保留 20 个有效邀请码。
+
+        适用于 Global。请使用目标组织的 API Key，服务账号凭证不能调用。组织套餐须支持邀请功能。
+
+        错误码：
+        - 400 `InvalidParameter`：`operatorUserId` 缺失或无效
+        - 400 `BadRequest`：`expiresAt` 无效或不是未来时间
+        - 400 `OrgInvitationCodeLimitExceed`：有效邀请码数量已达上限
+        - 403 `Forbidden`：用户不是本组织有效管理员
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvitationCodeRequest'
+            example:
+              operatorUserId: 550e8400-e29b-41d4-a716-446655440020
+              expiresAt: '2027-01-01T00:00:00Z'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateInvitationCodeResponse'
+              example:
+                invitationCode:
+                  id: code_id
+                  code: example-code
+                  link: https://qoder.com/organization/invitation/example-code
+                  expiresAt: '2027-01-01T00:00:00Z'
+                  createdAt: '2026-11-06T00:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invite-codes create
+      x-cli-access: write
+  /v1/organizations/{organization_id}/invitationCodes:
+    get:
+      operationId: listInvitationCodes
+      tags: [ Members ]
+      summary: 列出有效邀请码
+      description: |
+        查询该组织的有效邀请码。最后一页不返回 `nextToken`；无效的 `nextToken` 返回第一页。
+
+        适用于 Global。请使用目标组织的 API Key，服务账号凭证不能调用。组织套餐须支持邀请功能。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListInvitationCodesResponse'
+              example:
+                invitationCodes: []
+                maxResults: 20
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invite-codes list
+      x-cli-access: read
+  /v1/organizations/{organization_id}/invitationCodes/{code}/revoke:
+    put:
+      operationId: revokeInvitationCode
+      tags: [ Members ]
+      summary: 撤销邀请码
+      description: |
+        撤销邀请码，已有申请和成员不受影响。无需请求体。
+
+        适用于 Global。请使用目标组织的 API Key，服务账号凭证不能调用。组织套餐须支持邀请功能。
+
+        错误码：404 `NotFound`（邀请码不存在或属于其他组织）。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: code
+          in: path
+          required: true
+          description: 完整邀请码，作为路径段进行 URL 编码。请勿使用记录 ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyObject'
+              example: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: invite-codes revoke
+      x-cli-access: write
+  /v1/organizations/{organization_id}/invitations:
+    get:
+      operationId: listJoinRequests
+      tags: [ Members ]
+      summary: 列出加入申请
+      description: |
+        查询加入该组织的申请。最后一页不返回 `nextToken`；无效的 `nextToken` 返回第一页。
+
+        适用于 Global。请使用目标组织的 API Key，服务账号凭证不能调用。组织套餐须支持邀请功能。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - name: status
+          in: query
+          required: false
+          description: 按申请状态筛选。省略时查询全部状态。
+          schema:
+            $ref: '#/components/schemas/JoinRequestStatus'
+        - $ref: '#/components/parameters/MaxResults'
+        - $ref: '#/components/parameters/NextToken'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListJoinRequestsResponse'
+              example:
+                invitations:
+                  - id: application_id
+                    invitee:
+                      userId: user_id
+                      name: Alice
+                      email: alice@example.com
+                    status: PENDING
+                    createdAt: '2026-11-06T00:00:00Z'
+                maxResults: 20
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: join-requests list
+      x-cli-access: read
+  /v1/organizations/{organization_id}/invitations/{invitation_id}/approve:
+    post:
+      operationId: approveJoinRequest
+      tags: [ Members ]
+      summary: 通过加入申请
+      description: |
+        通过状态为 `PENDING` 的申请并创建组织成员。
+
+        适用于 Global。请使用目标组织的 API Key，服务账号凭证不能调用。组织套餐须支持邀请功能。
+
+        审批和成员创建均成功时才返回 200。若响应提示 `approval may already be recorded` 或 `approval recorded but member creation is incomplete`，请先查询申请和成员状态，再决定是否重试。遇到这些错误或请求超时时，请勿自动重试。
+
+        错误码：
+        - 400 `InvalidRole`：角色缺失或无效
+        - 400 `InvalidParameter`：管理员用户 ID 缺失或无效
+        - 400 `OrgInvitationRequestNotPending`：申请已处理
+        - 403 `Forbidden`：用户不是本组织有效管理员
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/JoinRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveJoinRequestRequest'
+            example:
+              role: org_member
+              operatorUserId: 550e8400-e29b-41d4-a716-446655440020
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproveJoinRequestResponse'
+              example:
+                invitation:
+                  id: application_id
+                  invitee:
+                    userId: user_id
+                    name: Alice
+                    email: alice@example.com
+                  status: APPROVED
+                  createdAt: '2026-11-06T00:00:00Z'
+                  assignedRole: org_member
+                  processorId: 550e8400-e29b-41d4-a716-446655440020
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: join-requests approve
+      x-cli-access: write
+  /v1/organizations/{organization_id}/invitations/{invitation_id}/reject:
+    post:
+      operationId: rejectJoinRequest
+      tags: [ Members ]
+      summary: 拒绝加入申请
+      description: |
+        拒绝状态为 `PENDING` 的申请。
+
+        适用于 Global。请使用目标组织的 API Key，服务账号凭证不能调用。组织套餐须支持邀请功能。
+
+        错误码：
+        - 400 `InvalidParameter`：管理员用户 ID 缺失或无效
+        - 400 `OrgInvitationRequestNotPending`：申请已处理
+        - 403 `Forbidden`：用户不是本组织有效管理员
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/JoinRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectJoinRequestRequest'
+            example:
+              operatorUserId: 550e8400-e29b-41d4-a716-446655440020
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RejectJoinRequestResponse'
+              example:
+                invitation:
+                  id: application_id
+                  invitee:
+                    userId: user_id
+                    name: Alice
+                    email: alice@example.com
+                  status: REJECTED
+                  createdAt: '2026-11-06T00:00:00Z'
+                  processorId: 550e8400-e29b-41d4-a716-446655440020
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-cli-command: join-requests reject
+      x-cli-access: write
+  /v1/organizations/{organization_id}/members/resetPassword:
+    post:
+      operationId: resetMemberPassword
+      tags: [ Members ]
+      summary: 重置成员密码
+      description: |
+        重置成员密码，并使旧会话和令牌失效。使用目标组织的 API Key；服务账号凭证不能调用。
+
+        仅支持本组织未删除且状态有效的成员。登录邮箱域名须由本组织验证并启用；账号须已设置本地密码，且当前策略允许密码登录。不发送密码邮件。
+
+        错误码：
+        - 400 `BadRequest`：参数无效或密码强度不足
+        - 403 `OrgEmailDomainNotVerified`：邮箱域名不属于本组织、未验证或未启用
+        - 403 `PasswordLoginUnsupported`：账号不支持本地密码登录
+        - 404 `MemberNotFound`：成员不存在、已移除或不属于该组织
+        - 409 `SessionRevocationIncomplete`：密码已更新，但旧会话或令牌撤销不完整
+        - 503 `PasswordResetResultUnknown`：无法确认重置结果
+
+        遇到 409、503 或请求超时，不要自动重试；请记录 `requestId` 并联系技术支持核实结果。
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetMemberPasswordRequest'
+            example:
+              email: alice@example.com
+              newPassword: NewStrongPass1!
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetMemberPasswordResponse'
+              example:
+                requestId: req_abc123
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: 无法确认重置结果（PasswordResetResultUnknown）。不要自动重试，请记录 `requestId` 并联系技术支持。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-cli-command: members reset-password
+      x-cli-access: write
+components:
+  parameters:
+    MemberId:
+      name: member_id
+      in: path
+      required: true
+      description: 成员 ID（成员对象的 `id`，不是 `userId`）。
+      schema:
+        type: string
+      example: member_abc123
+    EmailInvitationId:
+      name: invitation_id
+      in: path
+      required: true
+      description: 邮件邀请 UUID，取邀请对象的 `id`。
+      schema:
+        type: string
+    JoinRequestId:
+      name: invitation_id
+      in: path
+      required: true
+      description: 加入申请 UUID（加入申请对象的 `id`）。
+      schema:
+        type: string
+  schemas:
+    MemberStatus:
+      type: string
+      description: 成员状态：`ENABLED`（正常）、`DISABLED`（已停用）、`UNACTIVATED`（未激活）、`APPROVE_PENDING`（待审批）、`APPROVE_DECLINED`（审批拒绝）、`DELETED`（已移除）。
+      enum: [ ENABLED, DISABLED, UNACTIVATED, APPROVE_PENDING, APPROVE_DECLINED, DELETED ]
+    MemberRole:
+      type: string
+      description: 可分配的成员角色：`org_member`（组织成员）、`org_admin`（组织管理员）、`org_config_admin`（Config Admin）、`org_directory`（Directory）。
+      enum: [ org_member, org_admin, org_config_admin, org_directory ]
+    Member:
+      type: object
+      description: 组织成员。
+      properties:
+        id:
+          type: string
+          description: 成员 ID。
+        userId:
+          type: string
+          description: 用户 ID（UUID）。
+        name:
+          type: string
+          description: 成员名称。
+        email:
+          type: string
+          description: 成员邮箱；部分成员记录可能不返回该字段。
+        role:
+          type: string
+          description: 角色名称（如 `org_admin`、`org_member`）。
+        status:
+          $ref: '#/components/schemas/MemberStatus'
+        joinedAt:
+          type: string
+          format: date-time
+          description: 加入时间（ISO 8601）。
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 删除时间（ISO 8601），仅在成员已被删除时返回，未删除时不返回。
+    ListMembersResponse:
+      type: object
+      properties:
+        members:
+          type: array
+          description: 成员列表。
+          items:
+            $ref: '#/components/schemas/Member'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本次请求的每页数量。
+        nextToken:
+          type: string
+          description: 下一页游标，最后一页不返回。
+    CreateMemberRequest:
+      type: object
+      required: [ email, name, password ]
+      properties:
+        email:
+          type: string
+          description: 新用户邮箱，邮箱域名必须已在组织中验证并启用。
+        name:
+          type: string
+          description: 用户和成员展示名。
+        password:
+          type: string
+          format: password
+          description: 初始密码，必须满足密码强度要求且不会在响应中返回。
+        role:
+          allOf:
+            - $ref: '#/components/schemas/MemberRole'
+          default: org_member
+          description: 成员角色，可选 `org_member`、`org_admin`、`org_config_admin` 或 `org_directory`，默认 `org_member`。
+    CreateMemberResponse:
+      type: object
+      properties:
+        member:
+          $ref: '#/components/schemas/Member'
+    MemberStatistics:
+      type: object
+      description: 组织成员统计数据。
+      properties:
+        totalMembers:
+          type: integer
+          format: int32
+          description: 总成员数。
+        billableMembers:
+          type: integer
+          format: int32
+          description: 计费成员数。
+        adminMembers:
+          type: integer
+          format: int32
+          description: 管理员数量。
+        purchasedSeats:
+          type: integer
+          format: int32
+          description: 已购买席位数。
+        remainingSeats:
+          type: integer
+          format: int32
+          description: 剩余席位数。
+    DeleteMemberResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: 被删除成员的 ID。
+        hasBillingCycleUsage:
+          type: boolean
+          description: 该成员在当前计费周期内是否有使用量（影响席位释放时间：有使用量时需等到周期结束，否则可立即释放）。
+    MemberQuotaSummary:
+      type: object
+      description: 配额汇总。
+      properties:
+        usedValue:
+          type: number
+          format: double
+          description: 已使用量。
+        limitValue:
+          type: number
+          format: double
+          description: 配额上限（共享额度中 `-1` 表示不限制）。
+        unit:
+          type: string
+          description: 单位（如 `credits`）。
+    MemberQuotaInfo:
+      type: object
+      description: 配额信息。
+      properties:
+        quotaSummary:
+          $ref: '#/components/schemas/MemberQuotaSummary'
+    MemberQuotaStatus:
+      type: string
+      description: 用户状态：`active`（正常）或 `restricted`（使用受限）。
+      enum: [ active, restricted ]
+    MemberQuota:
+      type: object
+      description: 成员额度与使用情况。
+      properties:
+        userId:
+          type: string
+          description: 用户 ID。
+        planQuota:
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaInfo'
+          description: Plan 配额信息。
+        resourcePackageQuota:
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaInfo'
+          description: 资源包配额信息；成员没有资源包时不返回。
+        totalQuota:
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaInfo'
+          description: 总计配额信息（Plan + 资源包）。
+        sharedQuota:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaInfo'
+          nullable: true
+          description: 成员共享额度上限和用量，`-1` 表示不限制；可能为 null 或不返回。
+        lastResetAt:
+          type: string
+          format: date-time
+          description: 上次重置时间（ISO 8601）。
+        nextResetAt:
+          type: string
+          format: date-time
+          description: 下次重置时间（ISO 8601）。
+        status:
+          $ref: '#/components/schemas/MemberQuotaStatus'
+    BatchGetMemberQuotaRequest:
+      type: object
+      required: [ memberIds ]
+      properties:
+        memberIds:
+          type: array
+          description: 需要查询用量的成员列表，1–100 个非空成员 ID。
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+    BatchMemberQuota:
+      type: object
+      description: 批量用量查询中的单个成员结果；成员没有额度记录时仅返回 `memberId` 和 `userId`。
+      properties:
+        memberId:
+          type: string
+          description: 成员 ID。
+        userId:
+          type: string
+          description: 用户 ID。
+        planQuota:
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaInfo'
+          description: Plan 配额信息；无数据时不返回。
+        resourcePackageQuota:
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaInfo'
+          description: 资源包配额信息；无数据时不返回。
+        totalQuota:
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaInfo'
+          description: 总计配额信息；无数据时不返回。
+        sharedQuota:
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaInfo'
+          description: 成员共享额度上限和用量；无数据时不返回。
+        lastResetAt:
+          type: string
+          format: date-time
+          description: 上次重置时间（ISO 8601）；无数据时不返回。
+        nextResetAt:
+          type: string
+          format: date-time
+          description: 下次重置时间（ISO 8601）；无数据时不返回。
+        status:
+          allOf:
+            - $ref: '#/components/schemas/MemberQuotaStatus'
+          description: '`active` 或 `restricted`；无额度数据时不返回。'
+    BatchGetMemberQuotaResponse:
+      type: object
+      properties:
+        quotas:
+          type: array
+          description: 成员用量结果列表，顺序与请求 `memberIds` 一致（重复 ID 也按原顺序返回）。
+          items:
+            $ref: '#/components/schemas/BatchMemberQuota'
+    UpdateMemberAddOnCapRequest:
+      type: object
+      required: [ addOnCap ]
+      properties:
+        addOnCap:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+          description: 额度上限（非负整数或 null），`null` 表示不限制，`0` 表示禁用。必须显式传入。
+    MemberAddOnCap:
+      type: object
+      description: 成员 Add-On Cap 设置结果。
+      properties:
+        memberId:
+          type: string
+          description: 成员 ID。
+        email:
+          type: string
+          description: 成员邮箱。
+        addOnCap:
+          type: integer
+          format: int64
+          nullable: true
+          description: 当前额度上限，`null` 表示不限制。
+    BatchUpdateMemberAddOnCapRequest:
+      type: object
+      required: [ addOnCap, memberIds ]
+      properties:
+        addOnCap:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+          description: 额度上限（非负整数或 null），`null` 表示不限制，`0` 表示禁用。必须显式传入。
+        memberIds:
+          type: array
+          description: 需要更新的成员 ID 列表，1～100 个非空字符串。
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+    MemberAddOnCapUpdateResult:
+      type: object
+      properties:
+        memberId:
+          type: string
+          description: 成员 ID。
+        previousAddOnCap:
+          type: integer
+          format: int64
+          description: 更新前的额度上限；之前无限制时不返回。
+    BatchUpdateMemberAddOnCapResponse:
+      type: object
+      properties:
+        members:
+          type: array
+          description: 更新结果列表，与请求中 `memberIds` 顺序一致。
+          items:
+            $ref: '#/components/schemas/MemberAddOnCapUpdateResult'
+    UpdateMemberRoleRequest:
+      type: object
+      required: [ role ]
+      properties:
+        role:
+          allOf:
+            - $ref: '#/components/schemas/MemberRole'
+          description: '`org_admin`：组织管理员；`org_member`：组织成员；`org_config_admin`：Config Admin；`org_directory`：Directory。不可省略、为 `null` 或为空字符串。'
+    UpdateMemberProfileRequest:
+      type: object
+      required: [ name ]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 新显示名称，最多 100 个字符。
+    UpdateMemberProfileResponse:
+      type: object
+      properties:
+        memberId:
+          type: string
+          description: 本次修改的组织成员 ID。
+        userId:
+          type: string
+          description: 该成员关联的用户 ID。
+        name:
+          type: string
+          description: 修改后的显示名称，已去除首尾空白。
+    EmailInvitationStatus:
+      type: string
+      description: 邮件邀请状态：`PENDING`（待接受）、`JOINED`（已加入）、`EXPIRED`（已过期）、`CANCELLED`（已撤销）。
+      enum: [ PENDING, JOINED, EXPIRED, CANCELLED ]
+    EmailInvitationRole:
+      type: string
+      description: 邮件邀请预分配角色。
+      enum: [ org_member, org_admin ]
+    EmailInvitation:
+      type: object
+      description: 邮件邀请对象。时间字段为 RFC 3339 字符串。
+      properties:
+        id:
+          type: string
+          description: 邀请 UUID，用于后续撤销、重发或删除。
+        organizationId:
+          type: string
+          description: 组织 ID。
+        email:
+          type: string
+          description: 受邀邮箱。
+        role:
+          $ref: '#/components/schemas/EmailInvitationRole'
+        status:
+          $ref: '#/components/schemas/EmailInvitationStatus'
+        expiresAt:
+          type: string
+          format: date-time
+          description: 过期时间。
+        joinedUserId:
+          type: string
+          description: 加入后的用户 ID，无值时省略。
+        joinedAt:
+          type: string
+          format: date-time
+          description: 加入时间，无值时省略。
+        emailSentAt:
+          type: string
+          format: date-time
+          description: 已记录的邮件发送时间，无值时省略。当前发送流程不保证更新此字段，不能用它判断邮件是否送达。
+        cancelledAt:
+          type: string
+          format: date-time
+          description: 撤销时间，无值时省略。
+        batchId:
+          type: string
+          description: 批次 ID，无值时省略。
+        createdAt:
+          type: string
+          format: date-time
+          description: 创建时间。
+        updatedAt:
+          type: string
+          format: date-time
+          description: 更新时间。
+    BatchCreateEmailInvitationsRequest:
+      type: object
+      required: [ emails ]
+      properties:
+        emails:
+          type: array
+          description: 每批 1 至 3000 个邮箱。去除首尾空白并转为小写；空字符串被忽略，处理后为空则报错。
+          minItems: 1
+          maxItems: 3000
+          items:
+            type: string
+        role:
+          allOf:
+            - $ref: '#/components/schemas/EmailInvitationRole'
+          default: org_member
+          description: '`org_member` 或 `org_admin`，默认 `org_member`。'
+        inviterId:
+          type: string
+          description: 邀请人的用户 UUID，须为本组织有效管理员（`org_admin` 或 `org_config_admin`），使用成员的 `userId`。省略时使用组织创建者；创建者信息缺失或不符合管理员资格时须显式提供。
+        expiresInHours:
+          type: integer
+          format: int32
+          default: 168
+          description: 有效期小时数，24 至 720；省略或超出该范围的 int32 值使用 168（7 天）；小数或超出 int32 范围的值会使请求体解析失败。
+    EmailInvitationFailure:
+      type: object
+      description: 单个邮箱的邀请失败项。
+      properties:
+        email:
+          type: string
+          description: 失败的邮箱。
+        reason:
+          type: string
+          description: |
+            失败原因，可能是错误码或文本，请保留原值以便排查。已知取值：
+            `invalid email format`（邮箱格式无效）、`duplicate email in batch`（规范化后同批次重复）、
+            `pending invitation already exists for this email`（已有待接受的邀请）、
+            `this email has already joined the organization`（已有已接受的邀请记录）、
+            `OrgEmailInvitationUserInAnotherOrg`（用户已有组织成员关系，也可能已在当前组织中）、
+            `OrgEmailInvitationDomainOwnedByAnotherOrg`（邮箱域名由其他组织管理）、
+            `OrgEmailInvitationDomainNotMatched`（启用域名校验时邮箱不匹配本组织已验证域名）、
+            `internal_error_batch_write_failed`（批量写入失败，仅针对失败项排查或重试）。
+    BatchCreateEmailInvitationsResponse:
+      type: object
+      properties:
+        invitations:
+          type: array
+          description: 创建成功的邮件邀请对象，同一批次共享 `batchId`。无成功项时为空数组。
+          items:
+            $ref: '#/components/schemas/EmailInvitation'
+        failedEmails:
+          type: array
+          description: 失败项；无失败项时为空数组。
+          items:
+            $ref: '#/components/schemas/EmailInvitationFailure'
+        totalSent:
+          type: integer
+          format: int32
+          description: 创建成功的邀请数。邮件异步发送，此值不表示送达数量。
+        totalFailed:
+          type: integer
+          format: int32
+          description: 失败项数量，包括校验失败和写入失败。
+    ListEmailInvitationsResponse:
+      type: object
+      properties:
+        invitations:
+          type: array
+          description: 邀请数组；空列表为 `[]`。
+          items:
+            $ref: '#/components/schemas/EmailInvitation'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本次采用的每页数量。
+        nextToken:
+          type: string
+          description: 下一页游标，有下一页时返回；最后一页省略。
+    CancelEmailInvitationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: 被撤销的邀请 ID。
+    ResendEmailInvitationResponse:
+      type: object
+      properties:
+        invitation:
+          $ref: '#/components/schemas/EmailInvitation'
+    DeleteEmailInvitationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: 被删除的邀请 ID。
+    InvitationLinkSettings:
+      type: object
+      description: 邀请链接设置。
+      properties:
+        enabled:
+          type: boolean
+          description: 邀请链接是否启用；未配置时为 `false`。
+    UpdateInvitationLinkSettingsRequest:
+      type: object
+      required: [ enabled ]
+      properties:
+        enabled:
+          type: boolean
+          description: 是否启用邀请链接。必须显式传入，不接受 `null`。
+    InvitationCode:
+      type: object
+      description: 邀请码对象。
+      properties:
+        id:
+          type: string
+          description: 邀请码记录 ID。
+        code:
+          type: string
+          description: 撤销时使用的邀请码。
+        link:
+          type: string
+          description: 邀请页面 URL。
+        expiresAt:
+          type: string
+          format: date-time
+          description: 过期时间，未设置时省略。
+        createdAt:
+          type: string
+          format: date-time
+          description: 创建时间。
+    CreateInvitationCodeRequest:
+      type: object
+      required: [ operatorUserId ]
+      properties:
+        operatorUserId:
+          type: string
+          description: 本组织有效管理员的用户 UUID，角色为 `org_admin` 或 `org_config_admin`。
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 未来的 RFC 3339 时间戳。省略或传 `null` 表示永不过期。
+    CreateInvitationCodeResponse:
+      type: object
+      properties:
+        invitationCode:
+          $ref: '#/components/schemas/InvitationCode'
+    ListInvitationCodesResponse:
+      type: object
+      properties:
+        invitationCodes:
+          type: array
+          description: 有效邀请码列表。
+          items:
+            $ref: '#/components/schemas/InvitationCode'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标，最后一页不返回。
+    JoinRequestStatus:
+      type: string
+      description: 加入申请状态。
+      enum: [ PENDING, APPROVED, REJECTED ]
+    JoinRequestInvitee:
+      type: object
+      description: 申请人信息。
+      properties:
+        userId:
+          type: string
+          description: 申请人用户 ID。
+        name:
+          type: string
+          description: 申请人名称。
+        email:
+          type: string
+          description: 申请人邮箱。
+    JoinRequest:
+      type: object
+      description: 加入组织的申请（接口中字段名为 `invitation(s)`）。
+      properties:
+        id:
+          type: string
+          description: 申请 ID。
+        invitee:
+          $ref: '#/components/schemas/JoinRequestInvitee'
+        status:
+          $ref: '#/components/schemas/JoinRequestStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: 申请时间。
+        assignedRole:
+          type: string
+          description: 分配的角色，未设置时省略。
+        processedAt:
+          type: string
+          format: date-time
+          description: 处理时间，未设置时省略。
+        processorId:
+          type: string
+          description: 记录的管理员用户 ID，未设置时省略。
+    ListJoinRequestsResponse:
+      type: object
+      properties:
+        invitations:
+          type: array
+          description: 加入申请列表。
+          items:
+            $ref: '#/components/schemas/JoinRequest'
+        maxResults:
+          type: integer
+          format: int32
+          description: 本页请求的每页条数。
+        nextToken:
+          type: string
+          description: 下一页游标，最后一页不返回。
+    ApproveJoinRequestRequest:
+      type: object
+      required: [ role, operatorUserId ]
+      properties:
+        role:
+          allOf:
+            - $ref: '#/components/schemas/MemberRole'
+          description: 分配给申请人的角色：`org_member`、`org_admin`、`org_config_admin` 或 `org_directory`。
+        operatorUserId:
+          type: string
+          description: 本组织有效管理员的用户 UUID，角色为 `org_admin` 或 `org_config_admin`。
+    ApproveJoinRequestResponse:
+      type: object
+      properties:
+        invitation:
+          $ref: '#/components/schemas/JoinRequest'
+    RejectJoinRequestRequest:
+      type: object
+      required: [ operatorUserId ]
+      properties:
+        operatorUserId:
+          type: string
+          description: 本组织有效管理员的用户 UUID，角色为 `org_admin` 或 `org_config_admin`。
+    RejectJoinRequestResponse:
+      type: object
+      properties:
+        invitation:
+          $ref: '#/components/schemas/JoinRequest'
+    ResetMemberPasswordRequest:
+      type: object
+      required: [ email, newPassword ]
+      properties:
+        email:
+          type: string
+          description: 成员实际使用的登录邮箱，精确匹配。
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: 8～72 个 ASCII 字符，包含大写、小写、数字和特殊字符；仅允许 `!` 至 `~`，不允许空格。
+    ResetMemberPasswordResponse:
+      type: object
+      properties:
+        requestId:
+          type: string
+          description: 请求追踪 ID。

@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!--
+      Native AOT embeds the runtime into the binary, so published CLIs must be built against a patched runtime.
+      The installed SDK (10.0.201) bundles runtime/ILCompiler 10.0.5, affected by GHSA-p3jp-9v83-76w9
+      (fixed in 10.0.14). Remove once the SDK in use bundles >= 10.0.14.
+    -->
+    <PatchedRuntimeVersion>10.0.15</PatchedRuntimeVersion>
+  </PropertyGroup>
+
+  <!-- Publishing for a RID (AOT): use the patched runtime pack. Dev builds stay on the locally installed runtime. -->
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">
+    <RuntimeFrameworkVersion>$(PatchedRuntimeVersion)</RuntimeFrameworkVersion>
+  </PropertyGroup>
+
+  <!-- Everything shipped must stay trimming/NativeAOT clean; analyzer warnings fail the build. -->
+  <PropertyGroup Condition="'$(IsTestProject)' != 'true'">
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <SuppressTrimAnalysisWarnings>false</SuppressTrimAnalysisWarnings>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+</Project>

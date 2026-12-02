@@ -1,0 +1,188 @@
+# Release: on a v0.1.x tag or manual dispatch, publish every CLI as a Native AOT executable for every supported platform,
+# smoke-test it on a native runner, and attach archives + SHA256SUMS to a GitHub Release.
+#
+# Asset names carry no version (e.g. qoder-admin-cli-linux-x64.tar.gz) so that
+# https://github.com/<owner>/<repo>/releases/latest/download/<asset> always resolves; install.sh / install.ps1 rely on it.
+#
+# Security: workflow expressions are never interpolated into shell scripts. Values reach scripts only through
+# environment variables, and the tag is validated as a semantic version before anything uses it.
+name: Release
+
+on:
+  push:
+    tags: ['v0.1.[0-9]+']
+  workflow_dispatch:
+
+concurrency:
+  group: release-v0.1
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select v0.1 patch version
+        id: version
+        shell: python
+        run: |
+          import os, re, subprocess
+          pattern = re.compile(r'v0\.1\.(0|[1-9][0-9]*)')
+          if os.environ['GITHUB_EVENT_NAME'] == 'push':
+              tag = os.environ['GITHUB_REF_NAME']
+              if not pattern.fullmatch(tag):
+                  raise SystemExit('Expected a canonical v0.1.x release tag')
+          else:
+              tags = subprocess.check_output(['git', 'tag', '--list', 'v0.1.*'], text=True).splitlines()
+              patches = [int(m[1]) for t in tags if (m := pattern.fullmatch(t))]
+              tag = f'v0.1.{max(patches, default=-1) + 1}'
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print(f'tag={tag}', file=out)
+
+  publish:
+    needs: version
+    name: ${{ matrix.product }} ${{ matrix.target.rid }}
+    runs-on: ${{ matrix.target.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [qoder]
+        target:
+          # glibc Linux (built on Ubuntu 22.04 for a lower glibc floor: runs on glibc >= 2.35)
+          - { rid: linux-x64,        os: ubuntu-22.04 }
+          - { rid: linux-arm64,      os: ubuntu-22.04-arm }
+          # musl Linux (Alpine etc.): built and smoke-tested inside the Alpine SDK container
+          - { rid: linux-musl-x64,   os: ubuntu-24.04,     container: true }
+          - { rid: linux-musl-arm64, os: ubuntu-24.04-arm, container: true }
+          - { rid: osx-x64,          os: macos-15-intel }
+          - { rid: osx-arm64,        os: macos-15 }
+          - { rid: win-x64,          os: windows-2025 }
+          - { rid: win-arm64,        os: windows-11-arm }
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      PRODUCT: ${{ matrix.product }}
+      RID: ${{ matrix.target.rid }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve names
+        run: |
+          [[ "$PRODUCT" =~ ^[a-z]+$ ]] || { echo "bad product"; exit 1; }
+          proj=$(ls -d src/*.Admin.Cli | grep -i "/$PRODUCT\.")
+          exe="$PRODUCT-admin-cli"
+          [[ "$RID" == win-* ]] && exe="$exe.exe"
+          {
+            echo "VERSION=${TAG#v}"
+            echo "PROJ=$proj"
+            echo "EXE=$exe"
+            echo "ASSET=$PRODUCT-admin-cli-$RID"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-dotnet@v4
+        if: ${{ !matrix.target.container }}
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install native toolchain (Linux glibc)
+        if: ${{ startsWith(matrix.target.rid, 'linux-') && !matrix.target.container }}
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Publish (Native AOT)
+        if: ${{ !matrix.target.container }}
+        run: dotnet publish "$PROJ" -c Release -r "$RID" -o out "-p:Version=$VERSION"
+
+      - name: Smoke test
+        if: ${{ !matrix.target.container && !startsWith(matrix.target.rid, 'win-') }}
+        run: tests/smoke/"$PRODUCT"-smoke.sh "out/$EXE"
+
+      - name: Smoke test (Windows, offline subset)
+        if: ${{ startsWith(matrix.target.rid, 'win-') }}
+        shell: pwsh
+        run: |
+          $bin = "out/$env:EXE"
+          & $bin --version; if ($LASTEXITCODE -ne 0) { throw "--version exit $LASTEXITCODE" }
+          & $bin --help | Out-Null; if ($LASTEXITCODE -ne 0) { throw "--help exit $LASTEXITCODE" }
+          & $bin cli-schema | ConvertFrom-Json | Out-Null; if ($LASTEXITCODE -ne 0) { throw "cli-schema exit $LASTEXITCODE" }
+          $env:QODER_API_KEY = "test"; $env:QODER_ORG_ID = "org_test"; $env:QODER_BASE_URL = "http://127.0.0.1:9"
+          & $bin members delete --member-id m_1 2>$null
+          if ($LASTEXITCODE -ne 5) { throw "write without --allow-write: expected exit 5, got $LASTEXITCODE" }
+          & $bin members list 2>$null
+          if ($LASTEXITCODE -ne 3) { throw "unreachable endpoint: expected exit 3, got $LASTEXITCODE" }
+          exit 0
+
+      - name: Publish and smoke test (musl, Alpine container)
+        if: ${{ matrix.target.container }}
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src \
+            -e PROJ -e RID -e VERSION -e EXE -e PRODUCT \
+            mcr.microsoft.com/dotnet/sdk:10.0-alpine sh -euc '
+              apk add --no-cache clang build-base zlib-dev bash python3 curl >/dev/null
+              dotnet publish "$PROJ" -c Release -r "$RID" -o out "-p:Version=$VERSION"
+              tests/smoke/"$PRODUCT"-smoke.sh "out/$EXE"
+            '
+          sudo chown -R "$(id -u):$(id -g)" out
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp README.md out/
+          cd out
+          if [[ "$RID" == win-* ]]; then
+            7z a -tzip "../dist/$ASSET.zip" "$EXE" README.md >/dev/null
+          else
+            chmod +x "$EXE"
+            tar -czf "../dist/$ASSET.tar.gz" "$EXE" README.md
+          fi
+          ls -l ../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ASSET }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [version, publish]
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Add skills, install scripts and checksums
+        run: |
+          for d in skills/*/; do
+            [[ -d "$d" ]] || continue
+            name=$(basename "$d")
+            tar -czf "dist/$name-skill.tar.gz" -C skills "$name"
+          done
+          cp install.sh install.ps1 dist/
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=(--target "$GITHUB_SHA")
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then args+=(--verify-tag); fi
+          gh release create "$TAG" dist/* --title "$TAG" --generate-notes "${args[@]}"

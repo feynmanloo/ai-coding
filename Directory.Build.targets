@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    Native AOT embeds the runtime in the binary. The installed SDK (10.0.201) bundles ILCompiler / NativeAOT runtime
+    packs 10.0.5, affected by GHSA-p3jp-9v83-76w9 (Brotli decoder OOB write, fixed in 10.0.14). Point the SDK's own
+    pack metadata at the patched version (an explicit Microsoft.DotNet.ILCompiler PackageReference is unsupported).
+    Remove once the SDK in use bundles >= 10.0.14.
+  -->
+  <Target Name="UsePatchedILCompilerPack" BeforeTargets="ProcessFrameworkReferences" Condition="'$(PatchedRuntimeVersion)' != ''">
+    <ItemGroup>
+      <KnownILCompilerPack Condition="'%(KnownILCompilerPack.TargetFramework)' == 'net10.0'"
+                           ILCompilerPackVersion="$(PatchedRuntimeVersion)" />
+    </ItemGroup>
+  </Target>
+</Project>

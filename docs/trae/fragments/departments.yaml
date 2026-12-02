@@ -1,0 +1,775 @@
+paths:
+  /openapi/v1/departments:
+    post:
+      operationId: createDepartment
+      tags: [Departments]
+      summary: 为父部门创建子部门
+      description: |
+        在指定父部门下创建一个子部门。需要一次创建多个相互独立的部门时，使用「批量创建部门」接口（`batchCreateDepartments`）。
+
+        **所需权限**：`departments:write`
+
+        **相关限制**
+        - 单次请求仅支持创建一个子部门。
+        - 部门树最大深度为 11 级（含根部门）。
+        - 企业部门总数上限为 10000。
+
+        **相关错误码**：30100 父部门不存在；30101 同一父部门下部门名称重复；30102 部门层级深度超过限制；30108 部门管理功能未开启；30109 部门数量超过限制；30110 跨租户操作被禁止。
+      x-trae-permission: departments:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDepartmentRequest'
+            example:
+              parent_department_id: '10001'
+              name: AI 组
+      responses:
+        '200':
+          description: 创建成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateDepartmentResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  department_id: '10002'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: batchDeleteDepartments
+      tags: [Departments]
+      summary: 批量删除部门
+      description: |
+        批量删除部门，适用于清理组织结构等场景。注意：本接口为 **带 JSON 请求体的 DELETE** 请求。
+
+        **所需权限**：`departments:write`
+
+        **注意事项**
+        - 单次请求最多传入 100 个部门 ID。重复的部门 ID 会自动去重。
+        - 仅可删除没有子部门且没有直属成员的部门。
+        - 根部门无法删除。
+
+        文档未说明批量删除是否部分成功（响应仅包含 `success` 布尔值），应以 `code` 与 `data.success` 共同判断结果。
+
+        **相关错误码**：30100 部门不存在；30103 部门下存在子部门，无法删除；30104 部门下存在成员，无法删除；30105 不能对根部门执行该操作；30108 部门管理功能未开启；30110 跨租户操作被禁止。
+      x-trae-permission: departments:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchDeleteDepartmentsRequest'
+            example:
+              department_ids: ['10001', '10002']
+      responses:
+        '200':
+          description: 删除结果。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchDeleteDepartmentsResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  success: true
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+  /openapi/v1/departments/batch-create:
+    post:
+      operationId: batchCreateDepartments
+      tags: [Departments]
+      summary: 批量创建部门
+      description: |
+        批量创建多个相互独立的部门。同一批请求中的部门不能互相作为父子级部门；如需创建多层部门树，需按层级分批调用接口。
+
+        **所需权限**：`departments:write`
+
+        **注意事项**
+        - 单次请求最多创建 100 个部门。
+        - 单次请求中，创建的部门之间相互独立，不存在父子级关系。若需要创建有层级依赖关系的部门树，需分批多次调用此接口。
+        - **支持批量部分成功**：顶层 `code=0` 仅表示请求处理完成，**不代表所有部门均成功创建**，需根据 `data.success_items` 和 `data.failed_items` 判断逐项结果（`failed_items[].code` 为逐项错误码，如 30101 名称重复）。
+        - 每个条目的父部门必须在本次请求开始前已存在。同一批请求中，后续条目不能引用前面新建的部门作为父部门，否则该项失败。
+
+        **相关错误码**（整体或逐项）：30100 父部门不存在；30101 同一父部门下部门名称重复；30102 部门层级深度超过限制；30108 部门管理功能未开启；30109 部门数量超过限制；30110 跨租户操作被禁止。
+      x-trae-permission: departments:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchCreateDepartmentsRequest'
+            example:
+              departments:
+                - parent_department_id: '0'
+                  name: 研发一部
+                - parent_department_id: '0'
+                  name: 研发二部
+      responses:
+        '200':
+          description: 请求处理完成（可能部分成功）。以下示例假设根部门下已存在「研发二部」，第 0 项成功、第 1 项因名称重复失败。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchCreateDepartmentsResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  success_count: 1
+                  success_items:
+                    - index: 0
+                      department_id: '30001'
+                  failed_items:
+                    - index: 1
+                      code: 30101
+                      message: department name duplicate
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+  /openapi/v1/departments/batch-get:
+    post:
+      operationId: batchGetDepartments
+      tags: [Departments]
+      summary: 批量获取多个部门的信息
+      description: |
+        按部门 ID 批量获取多个部门的信息。`"0"` 表示当前企业的根部门（获取根部门信息需使用本接口）。
+
+        **所需权限**：`departments:read`
+
+        **注意事项**
+        - 若在请求中传入重复的部门 ID，系统会自动去重，并仅在 `items` 中返回一次该部门的信息。
+        - 未找到或不属于当前企业的部门不会导致整体失败，而是在 `data.not_found_department_ids` 中返回（原始传入值）。
+
+        **相关错误码**：30108 部门管理功能未开启。
+      x-trae-permission: departments:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchGetDepartmentsRequest'
+            example:
+              department_ids: ['0', '20001', '99999']
+      responses:
+        '200':
+          description: 查询结果。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchGetDepartmentsResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - department_id: '90001'
+                      parent_department_id: '0'
+                      name: 示例企业
+                      full_path: 示例企业
+                      depth: 0
+                    - department_id: '20001'
+                      parent_department_id: '90001'
+                      name: 研发一部
+                      full_path: 示例企业/研发一部
+                      depth: 1
+                  not_found_department_ids: ['99999']
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+  /openapi/v1/departments/search:
+    get:
+      operationId: searchDepartments
+      tags: [Departments]
+      summary: 按关键字搜索部门
+      description: |
+        按关键字搜索企业内的部门，适用于根据部门名称或完整路径快速定位部门。支持不区分大小写的模糊匹配。
+
+        **所需权限**：`departments:read`
+
+        **注意事项**
+        - `keyword` 最长 64 个 Unicode 字符；非空值按部门名称和完整路径做不区分大小写的模糊匹配。
+        - `keyword=`（显式空字符串）请求成功并返回空列表。
+
+        **相关错误码**：30108 部门管理功能未开启。
+      x-trae-permission: departments:read
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          description: 搜索关键字，最长 64 个 Unicode 字符。显式空字符串（`keyword=`）请求成功并返回空列表；非空值按部门名称和完整路径做不区分大小写的模糊匹配。
+          schema:
+            type: string
+            maxLength: 64
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/DepartmentPageSize'
+      responses:
+        '200':
+          description: 分页的部门列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchDepartmentsResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - department_id: '20001'
+                      parent_department_id: '90001'
+                      name: 研发一部
+                      full_path: 示例企业/研发一部
+                      depth: 1
+                  pagination:
+                    page: 1
+                    page_size: 100
+                    total: 1
+                    total_pages: 1
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+  /openapi/v1/departments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 部门 ID。可通过「获取单个父部门的子部门」或「按关键字搜索部门」接口获取。
+        schema:
+          type: string
+    get:
+      operationId: getDepartment
+      tags: [Departments]
+      summary: 获取单个部门的信息
+      description: |
+        获取单个指定部门的详细信息，适用于展示部门详情、编辑部门前校验数据或获取最新版本号。
+
+        **所需权限**：`departments:read`
+
+        **注意事项**
+        - 本接口不支持使用根别名 `"0"` 查询根部门的信息。如需获取根部门信息，调用「批量获取多个部门的信息」接口（`batchGetDepartments`）。
+        - 原文将 `id` 列在「查询参数」表中，但请求地址与示例均为路径参数 `/openapi/v1/departments/{id}`，此处按路径参数建模。
+        - 响应示例中还包含 `sort_order`、`ctime`、`mtime`、`version` 字段，但参数表未说明，已按可选字段建模。
+
+        **相关错误码**：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
+      x-trae-permission: departments:read
+      responses:
+        '200':
+          description: 部门详情。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetDepartmentResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  department_id: '10001'
+                  parent_department_id: '0'
+                  name: 研发部
+                  full_path: 公司/研发部
+                  depth: 1
+                  sort_order: 100
+                  ctime: 1780000000
+                  mtime: 1780500000
+                  version: 3
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateDepartment
+      tags: [Departments]
+      summary: 更新单个部门的信息
+      description: |
+        更新单个普通部门的名称或其直属的父部门（移动部门）。`name` 与 `parent_department_id` 至少传一个。
+
+        **所需权限**：`departments:write`
+
+        **注意事项**
+        - 单次请求仅支持更新一个部门的信息。
+        - 根部门的信息无法通过本接口更新。
+        - 移动部门后，仍须保证企业整体的部门树不超过 11 级层级上限。
+        - 不能把部门移动到自身或其子部门之下。
+        - 本页未记载乐观锁 `version` 请求参数或版本请求头；但错误码 30107（部门版本冲突）提示可能存在并发版本校验，遇到时请重新查询部门（`getDepartment` 返回 `version`）后重试。
+
+        **相关错误码**：30100 部门不存在；30101 同一父部门下部门名称重复；30102 部门层级深度超过限制；30105 不能对根部门执行该操作；30106 不能将部门移动到自身或其子部门下；30107 部门版本冲突；30108 部门管理功能未开启；30110 跨租户操作被禁止。
+      x-trae-permission: departments:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDepartmentRequest'
+            example:
+              name: 研发2部
+              parent_department_id: '10002'
+      responses:
+        '200':
+          description: 更新结果。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateDepartmentResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  success: true
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+  /openapi/v1/departments/{id}/children:
+    get:
+      operationId: listChildDepartments
+      tags: [Departments]
+      summary: 获取单个父部门下的子部门
+      description: |
+        获取单个父部门下的子部门，适用于浏览组织结构、展开部门树或同步局部部门数据。可选择只返回直属的一级子部门，或所有后代部门（`recursive=true`）。
+
+        **所需权限**：`departments:read`
+
+        **注意事项**
+        - 路径参数 `id` 传 `"0"` 表示企业根部门。
+        - 递归查询时，更深层级子部门的 `parent_department_id` 为其真实父部门 ID，可能不等于请求路径中的 `id`。
+
+        **相关错误码**：30100 部门不存在；30108 部门管理功能未开启；30110 跨租户操作被禁止。
+      x-trae-permission: departments:read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 父部门 ID。`"0"` 表示企业根部门。可通过「按关键字搜索部门」接口获取。
+          schema:
+            type: string
+        - name: recursive
+          in: query
+          required: false
+          description: 是否递归返回子部门。`true`：返回全部后代部门；`false` / 省略：仅返回直属的一级子部门。
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/DepartmentPageSize'
+      responses:
+        '200':
+          description: 分页的子部门列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListChildDepartmentsResponse'
+              example:
+                code: 0
+                message: success
+                request_id: req_xxx
+                data:
+                  items:
+                    - department_id: '20001'
+                      parent_department_id: '90001'
+                      name: 研发一部
+                      full_path: 示例企业/研发一部
+                      depth: 1
+                  pagination:
+                    page: 1
+                    page_size: 100
+                    total: 1
+                    total_pages: 1
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  parameters:
+    DepartmentPageSize:
+      name: page_size
+      in: query
+      required: false
+      description: 每页返回的部门数量。取值范围：[1, 500]。
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 500
+        default: 100
+  schemas:
+    Department:
+      type: object
+      description: 部门信息。
+      properties:
+        department_id:
+          type: string
+          description: 部门 ID。
+          example: '20001'
+        parent_department_id:
+          type: string
+          description: 直属父部门的 ID。值为 `"0"` 表示企业根部门（根部门自身的父部门 ID 也为 `"0"`）。
+          example: '90001'
+        name:
+          type: string
+          description: 部门名称。
+          example: 研发一部
+        full_path:
+          type: string
+          description: 部门的完整归属路径，各级部门名称以 `/` 分隔。
+          example: 示例企业/研发一部
+        depth:
+          type: integer
+          format: int32
+          description: 部门的层级深度。根部门为 `0`。
+          example: 1
+    DepartmentDetail:
+      type: object
+      description: 单个部门的详细信息（`getDepartment` 返回）。`sort_order`、`ctime`、`mtime`、`version` 仅出现在原文响应示例中，参数表未说明。
+      properties:
+        department_id:
+          type: string
+          description: 该部门的 ID。
+          example: '10001'
+        parent_department_id:
+          type: string
+          description: 该部门直属的父部门的 ID。值为 `"0"` 时表示企业根部门。
+          example: '0'
+        name:
+          type: string
+          description: 该部门的名称。
+          example: 研发部
+        full_path:
+          type: string
+          description: 该部门的完整归属路径，各级部门名称以 `/` 分隔。
+          example: 公司/研发部
+        depth:
+          type: integer
+          format: int32
+          description: 该部门的层级深度。
+          example: 1
+        sort_order:
+          type: integer
+          format: int32
+          description: 排序值（原文仅在示例中出现，未说明含义）。
+          example: 100
+        ctime:
+          type: integer
+          format: int64
+          description: 创建时间，Unix 时间戳（推测为秒；原文仅在示例中出现，未说明）。
+          example: 1780000000
+        mtime:
+          type: integer
+          format: int64
+          description: 最后修改时间，Unix 时间戳（推测为秒；原文仅在示例中出现，未说明）。
+          example: 1780500000
+        version:
+          type: integer
+          format: int64
+          description: 部门数据版本号，用于并发控制（错误码 30107 部门版本冲突时需重新查询获取最新 `version`）。原文仅在示例中出现，未说明。
+          example: 3
+    CreateDepartmentRequest:
+      type: object
+      required: [name]
+      properties:
+        parent_department_id:
+          type: string
+          description: 父部门的 ID。省略、传 `"0"` 或空字符串表示直接在企业根部门下创建新部门。
+          example: '10001'
+        name:
+          type: string
+          description: 子部门名称。去除首尾空白后非空，最多 30 个 Unicode 字符；同一父部门下名称不能重复。
+          maxLength: 30
+          example: AI 组
+    CreateDepartmentData:
+      type: object
+      properties:
+        department_id:
+          type: string
+          description: 新创建的部门的 ID。
+          example: '10002'
+    CreateDepartmentResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/CreateDepartmentData'
+    BatchCreateDepartmentsItem:
+      type: object
+      required: [parent_department_id, name]
+      properties:
+        parent_department_id:
+          type: string
+          description: 新部门直属的父部门的 ID。传 `"0"` 或空字符串表示创建在企业根部门下。父部门必须在本次请求开始前已存在。
+          example: '0'
+        name:
+          type: string
+          description: 新部门的名称。去除首尾空白后不能为空，最多 30 个 Unicode 字符，同一父部门下不可重复。
+          maxLength: 30
+          example: 研发一部
+    BatchCreateDepartmentsRequest:
+      type: object
+      required: [departments]
+      properties:
+        departments:
+          type: array
+          description: 待创建部门，1 至 100 个。条目之间相互独立，不能互为父子。
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/BatchCreateDepartmentsItem'
+    DepartmentBatchCreateSuccessItem:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+          description: 该项在请求 `departments` 数组中的下标，从 0 开始。
+          example: 0
+        department_id:
+          type: string
+          description: 创建成功的新部门的 ID。
+          example: '30001'
+    DepartmentBatchFailedItem:
+      type: object
+      description: 批量操作中失败的单项。
+      properties:
+        index:
+          type: integer
+          format: int32
+          description: 该项在请求数组中的下标，从 0 开始。
+          example: 1
+        code:
+          type: integer
+          format: int32
+          description: 该项的错误码（如 30101 名称重复）。
+          example: 30101
+        message:
+          type: string
+          description: 失败原因。
+          example: department name duplicate
+    BatchCreateDepartmentsData:
+      type: object
+      description: 逐项结果。顶层 `code=0` 不代表所有项均成功，需检查 `failed_items`。
+      properties:
+        success_count:
+          type: integer
+          format: int32
+          description: 创建成功的部门数量。
+          example: 1
+        success_items:
+          type: array
+          description: 创建成功的条目。
+          items:
+            $ref: '#/components/schemas/DepartmentBatchCreateSuccessItem'
+        failed_items:
+          type: array
+          description: 创建失败的条目。
+          items:
+            $ref: '#/components/schemas/DepartmentBatchFailedItem'
+    BatchCreateDepartmentsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码。0 仅表示请求处理完成，不代表所有部门均创建成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/BatchCreateDepartmentsData'
+    UpdateDepartmentRequest:
+      type: object
+      description: '`name` 与 `parent_department_id` 至少传一个（条件必填）。'
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          description: 该部门的新名称。条件必填：与 `parent_department_id` 至少传一个。去除首尾空白后不能为空，最多 30 个 Unicode 字符。
+          maxLength: 30
+          example: 研发2部
+        parent_department_id:
+          type: string
+          description: 该部门所属的新父部门的 ID。条件必填：与 `name` 至少传一个。`"0"` 或 `""` 表示移动到企业根部门下。不能把部门移动到自身或其子部门之下。
+          example: '10002'
+    DepartmentOperationResult:
+      type: object
+      description: 操作结果。
+      properties:
+        success:
+          type: boolean
+          description: 是否操作成功。成功时为 `true`，失败时为 `false`。
+          example: true
+    UpdateDepartmentResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/DepartmentOperationResult'
+    GetDepartmentResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/DepartmentDetail'
+    BatchGetDepartmentsRequest:
+      type: object
+      required: [department_ids]
+      properties:
+        department_ids:
+          type: array
+          description: 部门 ID 列表，1 至 100 个。`"0"` 表示当前企业的根部门。重复 ID 会自动去重。
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+          example: ['0', '20001', '99999']
+    BatchGetDepartmentsData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 查询到的部门列表，按请求中的部门 ID 顺序返回。
+          items:
+            $ref: '#/components/schemas/Department'
+        not_found_department_ids:
+          type: array
+          description: 未找到或不属于当前企业的部门的 ID（返回请求中传入的原始值）。
+          items:
+            type: string
+          example: ['99999']
+    BatchGetDepartmentsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/BatchGetDepartmentsData'
+    ListChildDepartmentsData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 子部门列表。递归查询时，`parent_department_id` 为真实父部门 ID，可能不等于请求路径中的 `id`。
+          items:
+            $ref: '#/components/schemas/Department'
+        pagination:
+          $ref: '#/components/schemas/TraePagination'
+    ListChildDepartmentsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/ListChildDepartmentsData'
+    SearchDepartmentsData:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 匹配的部门列表。
+          items:
+            $ref: '#/components/schemas/Department'
+        pagination:
+          $ref: '#/components/schemas/TraePagination'
+    SearchDepartmentsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/SearchDepartmentsData'
+    BatchDeleteDepartmentsRequest:
+      type: object
+      required: [department_ids]
+      properties:
+        department_ids:
+          type: array
+          description: 待删除的部门 ID 列表，1 至 100 个。重复 ID 会自动去重。
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+          example: ['10001', '10002']
+    BatchDeleteDepartmentsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 业务状态码，0 表示成功。
+        message:
+          type: string
+          description: 请求结果的描述信息。
+        request_id:
+          type: string
+          description: 请求的唯一标识。
+        data:
+          $ref: '#/components/schemas/DepartmentOperationResult'
