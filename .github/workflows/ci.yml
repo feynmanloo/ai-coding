@@ -1,0 +1,83 @@
+# Continuous integration: spec pipeline consistency, build (warnings = errors), unit tests,
+# and a Native AOT publish + smoke test of every CLI on Linux.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  spec:
+    name: Spec pipeline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci
+        working-directory: scripts
+      - name: Merge fragments and check coverage
+        run: |
+          for p in qoder trae; do
+            node scripts/merge-spec.mjs "$p"
+            node scripts/check-coverage.mjs "$p"
+          done
+          node scripts/gen-cli-manifest.mjs qoder src/Qoder.Admin.Cli/Manifest/CommandManifest.g.cs
+      - name: Generated files are up to date
+        run: |
+          if ! git diff --exit-code -- docs src/*/Manifest; then
+            echo "::error::Merged specs or command manifests are stale. Edit docs/<product>/fragments, rerun merge-spec / gen-cli-manifest and commit."
+            exit 1
+          fi
+      - name: Lint specs
+        run: |
+          npx --yes @redocly/cli@2.86.0 lint docs/qoder-admin-openapi.yaml docs/trae-admin-openapi.yaml
+
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build ai-coding.slnx -c Release
+      # Debug build verifies the command manifest at startup (registered commands == spec commands).
+      - name: Manifest check (Debug startup)
+        run: dotnet run --project src/Qoder.Admin.Cli -c Debug -- --version
+      - run: dotnet test --project tests/AdminCli.Core.Tests -c Release --no-build
+
+  aot-smoke:
+    name: AOT smoke (linux-x64)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        product: [qoder]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      - name: Publish (Native AOT)
+        run: |
+          proj=$(ls -d src/*.Admin.Cli | grep -i "/${{ matrix.product }}\.")
+          dotnet publish "$proj" -c Release -r linux-x64 -o out
+      - name: Smoke test
+        run: tests/smoke/${{ matrix.product }}-smoke.sh out/${{ matrix.product }}-admin-cli
