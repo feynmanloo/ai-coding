@@ -1,0 +1,481 @@
+# WorkBuddy annotation overlay.
+#
+# Keys are "METHOD /path" as written in source.yaml. Values supply the English
+# operationId, English tag, and x-cli-* extensions consumed by
+# scripts/apply-workbuddy-annotations.mjs. Every operation in source.yaml must
+# appear here exactly once; the script fails closed otherwise.
+#
+# Access rule: POST-as-read endpoints (analytics / observability / license /
+# usage query / session-logs query) are explicitly marked read because they
+# have no side effects; write endpoints include toggles, updates, deletes,
+# grants, revokes, batch adds, credential rotation, package uploads.
+
+tags:
+  Members: 企业成员（legacy /users 与 /openapi/members 两套路径）
+  Enterprise: 企业基础信息与 License / 指标下载
+  Metrics: 企业指标旧看板与仪表盘分析
+  License: 企业 License 概览与成员授权
+  Usage: 企业额度与成员用量
+  Models: 内置 / 自定义 / 统一模型
+  Groups: 用户组与组成员
+  Skills: 技能与技能分类
+  Experts: 专家与专家分类
+  SessionLogs: 对话日志（已废弃，新应用 observability）
+  Observability: 可观测（Trace / 会话 / 指标）
+  Resources: 企业资源额度概览
+  Connectors: 连接器与下发策略
+
+annotations:
+  # ── Members ──────────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/users":
+    operationId: listEnterpriseUsers
+    tag: Members
+    cli: { command: "users list", access: read }
+  "POST /enterprises/{enterpriseId}/users/{userId}/update":
+    operationId: updateEnterpriseUser
+    tag: Members
+    cli: { command: "users update", access: write }
+  "POST /enterprises/{enterpriseId}/users/{userId}/delete":
+    operationId: deleteEnterpriseUser
+    tag: Members
+    cli: { command: "users delete", access: write }
+  "POST /enterprises/{enterpriseId}/users/{userId}/password/update":
+    operationId: updateEnterpriseUserPassword
+    tag: Members
+    cli: { command: "users set-password", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/members":
+    operationId: listOpenApiMembers
+    tag: Members
+    cli: { command: "members list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/members/add":
+    operationId: addOpenApiMembers
+    tag: Members
+    cli: { command: "members add", access: write }
+
+  # ── Enterprise ───────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/info":
+    operationId: getEnterpriseInfo
+    tag: Enterprise
+    cli: { command: "enterprise info", access: read }
+  "GET /enterprises/{enterpriseId}/license":
+    operationId: getEnterpriseLicense
+    tag: Enterprise
+    cli: { command: "enterprise license", access: read }
+  "GET /enterprises/{enterpriseId}/metrics/download_url/v2":
+    operationId: getEnterpriseMetricsDownloadUrlV2
+    tag: Enterprise
+    cli: { command: "enterprise metrics-download-url-v2", access: read }
+  "GET /enterprises/{enterpriseId}/metrics/download_url":
+    operationId: getEnterpriseMetricsDownloadUrlV1
+    tag: Enterprise
+    cli: { command: "enterprise metrics-download-url-v1", access: read }
+
+  # ── Metrics / Dashboard ───────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/metrics":
+    operationId: getEnterpriseMetrics
+    tag: Metrics
+    cli: { command: "metrics get", access: read }
+  "POST /enterprises/{enterpriseId}/dashboard/analytics/activity":
+    operationId: queryDashboardActivity
+    tag: Metrics
+    cli: { command: "dashboard analytics-activity", access: read }
+  "POST /enterprises/{enterpriseId}/dashboard/analytics/dialog":
+    operationId: queryDashboardDialog
+    tag: Metrics
+    cli: { command: "dashboard analytics-dialog", access: read }
+  "POST /enterprises/{enterpriseId}/dashboard/analytics/completion":
+    operationId: queryDashboardCompletion
+    tag: Metrics
+    cli: { command: "dashboard analytics-completion", access: read }
+  "POST /enterprises/{enterpriseId}/dashboard/analytics/generation":
+    operationId: queryDashboardGeneration
+    tag: Metrics
+    cli: { command: "dashboard analytics-generation", access: read }
+  "POST /enterprises/{enterpriseId}/dashboard/member/data":
+    operationId: queryDashboardMemberData
+    tag: Metrics
+    cli: { command: "dashboard member-data", access: read }
+
+  # ── License ──────────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/openapi/license/overview":
+    operationId: getLicenseOverview
+    tag: License
+    cli: { command: "license overview", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/license/members/query":
+    operationId: queryLicenseMembers
+    tag: License
+    cli: { command: "license members query", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/license/members/grant":
+    operationId: grantLicenseMembers
+    tag: License
+    cli: { command: "license members grant", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/license/members/revoke":
+    operationId: revokeLicenseMembers
+    tag: License
+    cli: { command: "license members revoke", access: write }
+
+  # ── Usage ────────────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/openapi/usage/quota-cycle":
+    operationId: getUsageQuotaCycle
+    tag: Usage
+    cli: { command: "usage quota-cycle", access: read }
+  "GET /enterprises/{enterpriseId}/openapi/usage/default-quota":
+    operationId: getUsageDefaultQuota
+    tag: Usage
+    cli: { command: "usage default-quota get", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/usage/default-quota/update":
+    operationId: updateUsageDefaultQuota
+    tag: Usage
+    cli: { command: "usage default-quota update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/usage/members/query":
+    operationId: queryUsageMembers
+    tag: Usage
+    cli: { command: "usage members query", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/usage/members/limit-query":
+    operationId: queryUsageMemberLimits
+    tag: Usage
+    cli: { command: "usage members limit-query", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/usage/members/quota/update":
+    operationId: updateUsageMemberQuota
+    tag: Usage
+    cli: { command: "usage members quota-update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/usage/departments/{departmentId}/quota/update":
+    operationId: updateUsageDepartmentQuota
+    tag: Usage
+    cli: { command: "usage departments quota-update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/usage/members/detail":
+    operationId: queryUsageMemberDetail
+    tag: Usage
+    cli: { command: "usage members detail", access: read }
+
+  # ── Models ──────────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/openapi/models/builtin":
+    operationId: listBuiltinModels
+    tag: Models
+    cli: { command: "models builtin list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/models/builtin/{modelId}/toggle":
+    operationId: toggleBuiltinModel
+    tag: Models
+    cli: { command: "models builtin toggle", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/models/builtin/{modelId}/visibility":
+    operationId: setBuiltinModelVisibility
+    tag: Models
+    cli: { command: "models builtin set-visibility", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/models/custom":
+    operationId: listCustomModels
+    tag: Models
+    cli: { command: "models custom list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/models/custom":
+    operationId: createCustomModel
+    tag: Models
+    cli: { command: "models custom create", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/models/custom/{modelId}":
+    operationId: getCustomModel
+    tag: Models
+    cli: { command: "models custom get", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/models/custom/{modelId}/delete":
+    operationId: deleteCustomModel
+    tag: Models
+    cli: { command: "models custom delete", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/models/custom/{modelId}/visibility":
+    operationId: setCustomModelVisibility
+    tag: Models
+    cli: { command: "models custom set-visibility", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/models/available":
+    operationId: listAvailableModels
+    tag: Models
+    cli: { command: "models available", access: read }
+  "GET /enterprises/{enterpriseId}/openapi/models":
+    operationId: listModels
+    tag: Models
+    cli: { command: "models list", access: read }
+  "GET /enterprises/{enterpriseId}/openapi/models/{modelId}":
+    operationId: getModel
+    tag: Models
+    cli: { command: "models get", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/models/{modelId}/toggle":
+    operationId: toggleModel
+    tag: Models
+    cli: { command: "models toggle", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/models/{modelId}/visibility":
+    operationId: setModelVisibility
+    tag: Models
+    cli: { command: "models set-visibility", access: write }
+
+  # ── Groups ──────────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/openapi/groups":
+    operationId: listGroups
+    tag: Groups
+    cli: { command: "groups list", access: read }
+  "GET /enterprises/{enterpriseId}/openapi/groups/{groupId}":
+    operationId: getGroup
+    tag: Groups
+    cli: { command: "groups get", access: read }
+  "GET /enterprises/{enterpriseId}/openapi/groups/{groupId}/members":
+    operationId: listGroupMembers
+    tag: Groups
+    cli: { command: "groups members list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/groups/{groupId}/members/add":
+    operationId: addGroupMembers
+    tag: Groups
+    cli: { command: "groups members add", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/groups/{groupId}/members/remove":
+    operationId: removeGroupMembers
+    tag: Groups
+    cli: { command: "groups members remove", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/groups/{groupId}/members/replace":
+    operationId: replaceGroupMembers
+    tag: Groups
+    cli: { command: "groups members replace", access: write }
+
+  # ── Skills ──────────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/openapi/skills":
+    operationId: listSkills
+    tag: Skills
+    cli: { command: "skills list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/skills":
+    operationId: uploadSkill
+    tag: Skills
+    cli: { command: "skills upload", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/skills/{skillRef}":
+    operationId: getSkill
+    tag: Skills
+    cli: { command: "skills get", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/skills/{skillRef}/update":
+    operationId: updateSkill
+    tag: Skills
+    cli: { command: "skills update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/skills/{skillRef}/delete":
+    operationId: deleteSkill
+    tag: Skills
+    cli: { command: "skills delete", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/skills/{skillRef}/toggle":
+    operationId: toggleSkill
+    tag: Skills
+    cli: { command: "skills toggle", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/skills/{skillRef}/visibility":
+    operationId: getSkillVisibility
+    tag: Skills
+    cli: { command: "skills get-visibility", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/skills/{skillRef}/visibility":
+    operationId: setSkillVisibility
+    tag: Skills
+    cli: { command: "skills set-visibility", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/skill-categories":
+    operationId: listSkillCategories
+    tag: Skills
+    cli: { command: "skills categories list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/skill-categories":
+    operationId: createSkillCategory
+    tag: Skills
+    cli: { command: "skills categories create", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/skill-categories/{id}/update":
+    operationId: updateSkillCategory
+    tag: Skills
+    cli: { command: "skills categories update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/skill-categories/{id}/delete":
+    operationId: deleteSkillCategory
+    tag: Skills
+    cli: { command: "skills categories delete", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/skill-categories/reorder":
+    operationId: reorderSkillCategories
+    tag: Skills
+    cli: { command: "skills categories reorder", access: write }
+
+  # ── Experts ──────────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/openapi/experts":
+    operationId: listExperts
+    tag: Experts
+    cli: { command: "experts list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/experts":
+    operationId: uploadExpert
+    tag: Experts
+    cli: { command: "experts upload", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/experts/{expertRef}":
+    operationId: getExpert
+    tag: Experts
+    cli: { command: "experts get", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/experts/{expertRef}/update":
+    operationId: updateExpert
+    tag: Experts
+    cli: { command: "experts update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/experts/{expertRef}/delete":
+    operationId: deleteExpert
+    tag: Experts
+    cli: { command: "experts delete", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/experts/{expertRef}/toggle":
+    operationId: toggleExpert
+    tag: Experts
+    cli: { command: "experts toggle", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/experts/{expertRef}/visibility":
+    operationId: getExpertVisibility
+    tag: Experts
+    cli: { command: "experts get-visibility", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/experts/{expertRef}/visibility":
+    operationId: setExpertVisibility
+    tag: Experts
+    cli: { command: "experts set-visibility", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/expert-categories":
+    operationId: listExpertCategories
+    tag: Experts
+    cli: { command: "experts categories list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/expert-categories":
+    operationId: createExpertCategory
+    tag: Experts
+    cli: { command: "experts categories create", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/expert-categories/{id}/update":
+    operationId: updateExpertCategory
+    tag: Experts
+    cli: { command: "experts categories update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/expert-categories/{id}/delete":
+    operationId: deleteExpertCategory
+    tag: Experts
+    cli: { command: "experts categories delete", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/expert-categories/reorder":
+    operationId: reorderExpertCategories
+    tag: Experts
+    cli: { command: "experts categories reorder", access: write }
+
+  # ── SessionLogs (deprecated; use observability instead) ─────────────
+  "POST /enterprises/{enterpriseId}/openapi/session-logs/query":
+    operationId: querySessionLogs
+    tag: SessionLogs
+    cli: { command: "session-logs query", access: read }
+  "GET /enterprises/{enterpriseId}/openapi/session-logs/settings":
+    operationId: getSessionLogSettings
+    tag: SessionLogs
+    cli: { command: "session-logs settings get", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/session-logs/settings/update":
+    operationId: updateSessionLogSettings
+    tag: SessionLogs
+    cli: { command: "session-logs settings update", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/session-logs/{conversationRequestId}":
+    operationId: getSessionLog
+    tag: SessionLogs
+    cli: { command: "session-logs get", access: read }
+
+  # ── Observability ────────────────────────────────────────────────────
+  "POST /enterprises/{enterpriseId}/openapi/observability/traces/query":
+    operationId: queryObservabilityTraces
+    tag: Observability
+    cli: { command: "observability traces query", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/observability/traces/detail":
+    operationId: getObservabilityTraceDetail
+    tag: Observability
+    cli: { command: "observability traces detail", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/observability/traces/export":
+    operationId: exportObservabilityTraces
+    tag: Observability
+    cli: { command: "observability traces export", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/observability/trace-stats/query":
+    operationId: queryObservabilityTraceStats
+    tag: Observability
+    cli: { command: "observability trace-stats query", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/observability/sessions/query":
+    operationId: queryObservabilitySessions
+    tag: Observability
+    cli: { command: "observability sessions query", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/observability/metric-summary/query":
+    operationId: queryObservabilityMetricSummary
+    tag: Observability
+    cli: { command: "observability metric-summary query", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/observability/metric-trend/query":
+    operationId: queryObservabilityMetricTrend
+    tag: Observability
+    cli: { command: "observability metric-trend query", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/observability/metric-records/query":
+    operationId: queryObservabilityMetricRecords
+    tag: Observability
+    cli: { command: "observability metric-records query", access: read }
+
+  # ── Resources ────────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/openapi/resources/overview":
+    operationId: getResourcesOverview
+    tag: Resources
+    cli: { command: "resources overview", access: read }
+
+  # ── Connectors ──────────────────────────────────────────────────────
+  "GET /enterprises/{enterpriseId}/openapi/connectors":
+    operationId: listConnectors
+    tag: Connectors
+    cli: { command: "connectors list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/connectors":
+    operationId: createConnector
+    tag: Connectors
+    cli: { command: "connectors create", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/connectors/oauth-redirect-url":
+    operationId: getConnectorOauthRedirectUrl
+    tag: Connectors
+    cli: { command: "connectors oauth-redirect-url", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/connectors/batch-toggle":
+    operationId: batchToggleConnectors
+    tag: Connectors
+    cli: { command: "connectors batch-toggle", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}":
+    operationId: getConnector
+    tag: Connectors
+    cli: { command: "connectors get", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/update":
+    operationId: updateConnector
+    tag: Connectors
+    cli: { command: "connectors update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/delete":
+    operationId: deleteConnector
+    tag: Connectors
+    cli: { command: "connectors delete", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/toggle":
+    operationId: toggleConnector
+    tag: Connectors
+    cli: { command: "connectors toggle", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/visibility":
+    operationId: getConnectorVisibility
+    tag: Connectors
+    cli: { command: "connectors get-visibility", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/visibility":
+    operationId: setConnectorVisibility
+    tag: Connectors
+    cli: { command: "connectors set-visibility", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/credential":
+    operationId: getConnectorCredential
+    tag: Connectors
+    cli: { command: "connectors get-credential", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/credential/update":
+    operationId: updateConnectorCredential
+    tag: Connectors
+    cli: { command: "connectors set-credential", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/mcp":
+    operationId: getConnectorMcp
+    tag: Connectors
+    cli: { command: "connectors get-mcp", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/mcp/update":
+    operationId: updateConnectorMcp
+    tag: Connectors
+    cli: { command: "connectors set-mcp", access: write }
+  "GET /enterprises/{enterpriseId}/openapi/connectors/{connectorRef}/gateway":
+    operationId: getConnectorGateway
+    tag: Connectors
+    cli: { command: "connectors get-gateway", access: read }
+  "GET /enterprises/{enterpriseId}/openapi/connector-policies":
+    operationId: listConnectorPolicies
+    tag: Connectors
+    cli: { command: "connector-policies list", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/connector-policies":
+    operationId: createConnectorPolicy
+    tag: Connectors
+    cli: { command: "connector-policies create", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/connector-policies/permission/query":
+    operationId: queryConnectorPolicyPermission
+    tag: Connectors
+    cli: { command: "connector-policies permission query", access: read }
+  "GET /enterprises/{enterpriseId}/openapi/connector-policies/{policyId}":
+    operationId: getConnectorPolicy
+    tag: Connectors
+    cli: { command: "connector-policies get", access: read }
+  "POST /enterprises/{enterpriseId}/openapi/connector-policies/{policyId}/update":
+    operationId: updateConnectorPolicy
+    tag: Connectors
+    cli: { command: "connector-policies update", access: write }
+  "POST /enterprises/{enterpriseId}/openapi/connector-policies/{policyId}/delete":
+    operationId: deleteConnectorPolicy
+    tag: Connectors
+    cli: { command: "connector-policies delete", access: write }

@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [qoder]
+        product: [qoder, workbuddy]
         target:
           # glibc Linux (built on Ubuntu 22.04 for a lower glibc floor: runs on glibc >= 2.35)
           - { rid: linux-x64,        os: ubuntu-22.04 }
@@ -118,10 +118,21 @@ jobs:
           & $bin --version; if ($LASTEXITCODE -ne 0) { throw "--version exit $LASTEXITCODE" }
           & $bin --help | Out-Null; if ($LASTEXITCODE -ne 0) { throw "--help exit $LASTEXITCODE" }
           & $bin cli-schema | ConvertFrom-Json | Out-Null; if ($LASTEXITCODE -ne 0) { throw "cli-schema exit $LASTEXITCODE" }
-          $env:QODER_API_KEY = "test"; $env:QODER_ORG_ID = "org_test"; $env:QODER_BASE_URL = "http://127.0.0.1:9"
-          & $bin members delete --member-id m_1 2>$null
-          if ($LASTEXITCODE -ne 5) { throw "write without --allow-write: expected exit 5, got $LASTEXITCODE" }
-          & $bin members list 2>$null
+          switch ($env:PRODUCT) {
+            "qoder" {
+              $env:QODER_API_KEY = "test"; $env:QODER_ORG_ID = "org_test"; $env:QODER_BASE_URL = "http://127.0.0.1:9"
+              & $bin members delete --member-id m_1 2>$null
+              if ($LASTEXITCODE -ne 5) { throw "write without --allow-write: expected exit 5, got $LASTEXITCODE" }
+              & $bin members list 2>$null
+            }
+            "workbuddy" {
+              $env:WORKBUDDY_API_KEY = "test"; $env:WORKBUDDY_ENTERPRISE_ID = "eid_test"; $env:WORKBUDDY_BASE_URL = "http://127.0.0.1:9"
+              & $bin users delete --user-id u_1 2>$null
+              if ($LASTEXITCODE -ne 5) { throw "write without --allow-write: expected exit 5, got $LASTEXITCODE" }
+              & $bin members list 2>$null
+            }
+            default { throw "unknown product $env:PRODUCT" }
+          }
           if ($LASTEXITCODE -ne 3) { throw "unreachable endpoint: expected exit 3, got $LASTEXITCODE" }
           exit 0
 
