@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\AdminCli.Cli.Shared\AdminCli.Cli.Shared.props" />
+  <Import Project="..\AdminCli.Cli.Shared\AdminCli.Cli.Shared.props" Condition="'$(DoubaoConnector)' != 'true'" />
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -11,11 +11,26 @@
     <StackTraceSupport>false</StackTraceSupport>
   </PropertyGroup>
 
-  <ItemGroup>
+  <PropertyGroup Condition="'$(DoubaoConnector)' == 'true'">
+    <AssemblyName>qoder-admin-doubao</AssemblyName>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(DoubaoConnector)' == 'true'">
+    <!-- This binary has a separate entry point, not an adapter that forwards argv to the full CLI. -->
+    <Compile Remove="Program.cs;Commands/**/*.cs;LocalCommands.cs;Manifest/**/*.cs;Options.cs;QoderContext.cs;QoderExceptionMapper.cs;QoderGlobalOptions.cs" />
+    <InternalsVisibleTo Include="Qoder.Doubao.Tests" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DoubaoConnector)' != 'true'">
+    <Compile Remove="Doubao/**/*.cs" />
     <PackageReference Include="ConsoleAppFramework">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AdminCli.Core\AdminCli.Core.csproj" />
   </ItemGroup>
 </Project>

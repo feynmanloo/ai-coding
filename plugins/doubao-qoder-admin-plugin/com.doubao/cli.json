@@ -1,0 +1,15 @@
+{
+  "connectors": {
+    "qoder-admin-doubao": {
+      "install": {
+        "default": ["npm install -g --ignore-scripts __QODER_TARBALL_URL__"]
+      },
+      "versionCheck": {
+        "default": ["qoder-admin-doubao --version"]
+      },
+      "help": {
+        "default": ["qoder-admin-doubao --help"]
+      }
+    }
+  }
+}

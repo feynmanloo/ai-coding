@@ -1,0 +1,12 @@
+{
+  "name": "doubao-qoder-admin-plugin",
+  "description": "只读查询 Qoder 企业席位统计、单个成员的角色与状态，以及指定成员的用量总计。",
+  "extensions": {
+    "com.doubao": {
+      "displayName": { "zh": "Qoder 企业席位查询" },
+      "displayDescription": { "zh": "查询企业席位统计、核对单个成员状态并查看指定时间段的用量总计。" },
+      "icon": "./com.doubao/assets/plugin-icon.png",
+      "chatIcon": "./com.doubao/assets/plugin-icon.png"
+    }
+  }
+}

@@ -118,6 +118,35 @@ qoder-admin-cli cli-schema
 
 ---
 
+## 豆包 Plugin（内测）
+
+`doubao-qoder-admin-plugin` 使用独立的只读入口 `qoder-admin-doubao`。Plugin ZIP 仅包含 `plugin.json`、CLI 安装配置、Skill 和图标；Native AOT 二进制单独交付为 npm tarball，不随 ZIP 上传。
+
+在 macOS arm64 上本地构建并验证打包（需 .NET 10、Node.js 22.13+ 和 npm）：
+
+```bash
+npm ci --prefix scripts
+dotnet publish src/Qoder.Admin.Cli -c Release -r osx-arm64 \
+  -p:DoubaoConnector=true -p:Version=0.1.0 \
+  --artifacts-path artifacts/doubao-build -o artifacts/doubao-rids/osx-arm64
+node scripts/doubao-qoder-pack.mjs npm --version 0.1.0 \
+  --binaries artifacts/doubao-rids --smoke-rid osx-arm64 --out artifacts/doubao-plugin
+node scripts/doubao-qoder-pack.mjs zip --version 0.1.0 --test --out artifacts/doubao-plugin
+unzip -t artifacts/doubao-plugin/doubao-qoder-admin-plugin-0.1.0-test.zip
+```
+
+`-test.zip` 使用保留的 `.invalid` 安装地址，只用于本地结构验证，不能在豆包中安装；`-smoke-<rid>.tgz` 只含一个平台的二进制，用于本地安装测试。生成器会给每个产物写出 `.sha256` 校验文件。
+
+要生成用于豆包内测的 ZIP，先用相同版本构建 `linux-x64`（glibc ≥ 2.35）、`osx-arm64`、`win-x64` 三个目标的受限二进制，放到 `artifacts/doubao-rids/<rid>/` 下。运行上面的 `npm` 打包命令但省略 `--smoke-rid`，得到 `qoder-admin-doubao-0.1.0.tgz`。经批准将它放到豆包执行环境可访问的不可变 HTTPS 制品地址，核对校验和，再运行 `zip` 命令，把 `--test` 换成 `--tarball-url <该版本的 HTTPS .tgz 地址>`。升级时构建新版本、使用新地址、重新生成 ZIP，不覆盖旧制品。提审时额外传入 `--review --privacy-policy-url <真实的 HTTPS 隐私政策地址>`。
+
+也可在 GitHub Actions 手动运行 **Build Doubao Plugin artifacts** (`.github/workflows/doubao-plugin.yml`)，构建并冒烟验证三个目标，并生成完整 `.tgz`、本地验证 ZIP 和校验文件。工作流只保存 Actions 制品，不会发布 Release、托管 tarball 或上传到豆包。
+
+在豆包 `dbx` `1.0.0-rc.31` 上，用 `dbx preview --plugin` 做单次测试版同步。已有工程就沿用；企业试点可用 `dbx init doubao-qoder-test --source enterprise --type plugin` 初始化普通插件工程。将不带 `-test` 的 ZIP 内容放入工程根目录（保留 `dbx init` 生成的 `project.json`），从该目录执行 `dbx preview --plugin`，不执行 `upload` 或 `audit`。在同一企业身份的豆包客户端先确认插件实际执行 `qoder-admin-doubao --version`，把插件同步、npm 安装和业务鉴权分别验收。
+
+此版没有浏览器登录；只有确认连接器进程可独享环境变量且通用 Agent Shell 无法读取 Key 时，才用隔离测试组织和短期最小权限 Key 联调。不要把 Key 填进 ZIP、命令行或对话。打包校验通过不等于豆包验收通过。
+
+---
+
 ## 开发
 
 技术栈：.NET 10（Native AOT）、[AutoSDK](https://github.com/tryAGI/AutoSDK)（由 OpenAPI 预生成客户端）、[ConsoleAppFramework](https://github.com/Cysharp/ConsoleAppFramework) v5。设计原则见 [`docs/design-principles.md`](docs/design-principles.md)，开发命令与约定见 [`CLAUDE.md`](CLAUDE.md)。

@@ -1,0 +1,114 @@
+name: Build Doubao Plugin artifacts
+
+on:
+  # GitHub cannot manually dispatch a new workflow until it exists on the default branch.
+  push:
+    branches: [feat/doubao-qoder-plugin]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (SemVer without build metadata)'
+        type: string
+        required: true
+        default: '0.1.0'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, os: ubuntu-22.04, binary: qoder-admin-doubao }
+          - { rid: osx-arm64, os: macos-15, binary: qoder-admin-doubao }
+          - { rid: win-x64, os: windows-2025, binary: qoder-admin-doubao.exe }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version || '0.1.0' }}
+      RID: ${{ matrix.rid }}
+      BINARY: ${{ matrix.binary }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix scripts
+      - name: Validate packaging inputs
+        run: |
+          node --test plugins/doubao-qoder-admin-plugin/tests/packaging.test.mjs
+          node scripts/doubao-qoder-pack.mjs zip --version "$VERSION" --test --out artifacts/validation
+      - name: Install native compiler (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      - name: Test the connector with mock responses
+        if: runner.os == 'Linux'
+        run: dotnet test --project tests/Qoder.Doubao.Tests -c Release
+      - name: Publish the read-only CLI
+        run: |
+          dotnet publish src/Qoder.Admin.Cli -c Release -r "$RID" \
+            -p:DoubaoConnector=true "-p:Version=$VERSION" \
+            --artifacts-path artifacts/doubao-build -o "artifacts/doubao-rids/$RID"
+      - name: Pack and run the installed CLI offline
+        run: |
+          node scripts/doubao-qoder-pack.mjs npm --version "$VERSION" \
+            --binaries artifacts/doubao-rids --smoke-rid "$RID" --out artifacts/smoke
+          unset QODER_API_KEY QODER_ORG_ID QODER_BASE_URL
+          prefix="$PWD/artifacts/doubao-prefix"
+          npm install -g --offline --ignore-scripts --no-audit --no-fund --prefix "$prefix" \
+            "$PWD/artifacts/smoke/qoder-admin-doubao-$VERSION-smoke-$RID.tgz"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cli="$prefix/qoder-admin-doubao"
+          else
+            cli="$prefix/bin/qoder-admin-doubao"
+          fi
+          actual=$("$cli" --version | tr -d '\r')
+          [[ "$actual" == "$VERSION" ]]
+          "$cli" --help | grep -F 'config check'
+          exit_code=0
+          "$cli" config check > artifacts/smoke/stdout 2> artifacts/smoke/stderr || exit_code=$?
+          [[ "$exit_code" == 2 && ! -s artifacts/smoke/stdout ]]
+          grep -F 'CONFIGURATION_REQUIRED' artifacts/smoke/stderr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doubao-native-${{ matrix.rid }}
+          path: artifacts/doubao-rids/${{ matrix.rid }}/${{ matrix.binary }}
+          if-no-files-found: error
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version || '0.1.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: doubao-native-*
+          path: artifacts/native
+      - name: Assemble the complete npm package and fixture ZIP
+        run: |
+          for rid in linux-x64 osx-arm64 win-x64; do
+            mkdir -p artifacts/doubao-rids
+            mv "artifacts/native/doubao-native-$rid" "artifacts/doubao-rids/$rid"
+          done
+          node scripts/doubao-qoder-pack.mjs npm --version "$VERSION" \
+            --binaries artifacts/doubao-rids --out artifacts/doubao-plugin
+          node scripts/doubao-qoder-pack.mjs zip --version "$VERSION" --test --out artifacts/doubao-plugin
+          (cd artifacts/doubao-plugin && sha256sum -c ./*.sha256 && unzip -t ./*-test.zip)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doubao-plugin-${{ env.VERSION }}
+          path: artifacts/doubao-plugin/*
+          if-no-files-found: error
