@@ -31,6 +31,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AdminCli.Core\AdminCli.Core.csproj" />
+    <!-- Core is shared by both entry points; don't build it twice with different global properties. -->
+    <ProjectReference Include="..\AdminCli.Core\AdminCli.Core.csproj" GlobalPropertiesToRemove="DoubaoConnector" />
   </ItemGroup>
 </Project>
