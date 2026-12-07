@@ -110,7 +110,13 @@ run 5 "help bypass attempt stays blocked" -- members delete --org-id --help --me
 check "bypass: no request" "reqs == [] and j(err)['error']['exitCode'] == 5"
 
 run 0 "cli-schema" -- cli-schema
-check "schema lists all commands" "len(j(out)) == 102 and any(c['CommandName'] == 'market extensions publish' for c in j(out))"
+if [[ "${QODER_DOUBAO_FULL_SMOKE:-0}" == 1 ]]; then
+  check "full Doubao schema lists all commands and local auth" "len(j(out)) == 105 and {'market extensions publish','login','status','logout'} <= {c['CommandName'] for c in j(out)}"
+  run 2 "invalid login arguments" -- login --force
+  check "invalid login does not contact API" "reqs == [] and j(err)['error']['code'] == 'INVALID_ARGUMENTS'"
+else
+  check "schema lists all commands" "len(j(out)) == 102 and any(c['CommandName'] == 'market extensions publish' for c in j(out))"
+fi
 
 run 5 "resolve is a write" -- billing-groups resolve --user-ids u_1 --billing-group-id bg_1
 check "resolve blocked" "reqs == []"

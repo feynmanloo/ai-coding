@@ -11,6 +11,9 @@ internal static partial class DoubaoApp
     private const string Help = """
         qoder-admin-doubao — Qoder 企业管理（只读）
 
+        login [--device] [--with-apikey [--force]]
+        status
+        logout
         config check
         members stats
         members lookup --email <email>
@@ -18,14 +21,17 @@ internal static partial class DoubaoApp
         --help
         --version
 
-        由管理员预置 QODER_API_KEY 和 QODER_ORG_ID。不接受凭据或组织覆盖参数。
+        login 默认仅认证；--with-apikey 在隔离的 Unix 运行账户下获取资源，不输出明文。
+        业务命令读取登录后保存的 Key 和组织 ID；手工配置须同时设置 QODER_API_KEY 和 QODER_ORG_ID。
         """;
 
     internal static HttpClientHandler CreateHandler() => new() { AllowAutoRedirect = false, UseProxy = false };
 
     // Nullary factory and environment lookup are supplied by the entry point, not by user input.
     internal static async Task<int> RunAsync(string[] args, CliOutput output, string version,
-        Func<string, string?> readEnvironment, Func<HttpMessageHandler> createHandler, CancellationToken ct = default)
+        Func<string, string?> readEnvironment, Func<HttpMessageHandler> createHandler, CancellationToken ct = default,
+        Func<DoubaoKeyStore?>? getStore = null, Func<Uri, CancellationToken, Task<bool>>? openBrowser = null,
+        Action<string>? showPrompt = null, TimeProvider? loginClock = null, TimeSpan? loginTimeout = null)
     {
         if (args is [] or ["--help"] or ["-h"])
         {
@@ -38,17 +44,49 @@ internal static partial class DoubaoApp
             return ExitCodes.Success;
         }
 
+        if (args is ["login", ..])
+        {
+            return await RunLoginAsync(args, output, readEnvironment, createHandler, getStore, openBrowser, showPrompt,
+                loginClock, loginTimeout ?? TimeSpan.FromMinutes(5), ct);
+        }
+
+        if (args is ["status" or "logout"])
+        {
+            try
+            {
+                var envKey = readEnvironment(QoderConnection.ApiKeyEnv)?.Trim();
+                if (args[0] == "logout")
+                {
+                    if (!string.IsNullOrEmpty(envKey))
+                        return Fail(output, 2, "ENV_KEY_OVERRIDE", "环境凭据不能由 CLI 清除，请联系管理员。");
+                    if (getStore is not null && AllowsLocalKey(readEnvironment) && getStore()?.Clear() == false)
+                        return Fail(output, 1, "LOGOUT_FAILED", "无法清除本地凭据。");
+                    output.Write(new LoginStatus(false), DoubaoJsonContext.Default.LoginStatus);
+                    return 0;
+                }
+                var credentials = ResolveCredentials(envKey, readEnvironment, getStore);
+                var ready = credentials is not null && await ProbeKeyAsync(credentials, createHandler, ct);
+                output.Write(new LoginStatus(ready), DoubaoJsonContext.Default.LoginStatus);
+                return 0;
+            }
+            catch (Exception)
+            {
+                return Fail(output, 1, "AUTH_STATE_UNAVAILABLE", "无法检查或更新本地登录状态。");
+            }
+        }
+
         string? key = null;
         string? org = null;
         try
         {
             var execute = Parse(args);
-            key = readEnvironment(QoderConnection.ApiKeyEnv)?.Trim();
-            org = readEnvironment(QoderConnection.OrgIdEnv)?.Trim();
-            if (key is null || !BearerToken().IsMatch(key) || org is null || !Identifier().IsMatch(org))
+            var envKey = readEnvironment(QoderConnection.ApiKeyEnv)?.Trim();
+            var credentials = ResolveCredentials(envKey, readEnvironment, getStore);
+            if (credentials is null)
             {
-                return Fail(output, ExitCodes.Usage, "CONFIGURATION_REQUIRED", "请联系管理员检查 Qoder API Key 和组织 ID 配置。");
+                return Fail(output, ExitCodes.Usage, "CONFIGURATION_REQUIRED", "请重新登录获取完整的 Qoder 凭据，或由管理员同时配置 API Key 和组织 ID。");
             }
+            (key, org) = credentials;
 
             using var client = QoderConnection.Create(new Uri(QoderAdminClient.DefaultBaseUrl), key, createHandler());
             await execute(client, org, output, ct);
@@ -82,6 +120,96 @@ internal static partial class DoubaoApp
             return Fail(output, ExitCodes.InternalError, "INTERNAL_ERROR", "连接器无法完成操作。");
         }
     }
+
+    private static async Task<int> RunLoginAsync(string[] args, CliOutput output, Func<string, string?> readEnvironment,
+        Func<HttpMessageHandler> createHandler, Func<DoubaoKeyStore?>? getStore, Func<Uri, CancellationToken, Task<bool>>? openBrowser,
+        Action<string>? showPrompt, TimeProvider? clock, TimeSpan timeout, CancellationToken ct)
+    {
+        if (args is ["login", "--help" or "-h"])
+        {
+            output.WriteRaw(Help);
+            return ExitCodes.Success;
+        }
+        var options = new HashSet<string>(StringComparer.Ordinal);
+        if (args.Skip(1).Any(arg => arg is not ("--device" or "--with-apikey" or "--force") || !options.Add(arg)))
+            return Fail(output, 2, "INVALID_ARGUMENTS", "不支持该登录参数。请查看 login --help。");
+
+        var withKey = options.Contains("--with-apikey");
+        var force = options.Contains("--force");
+        if (force && !withKey) return Fail(output, 2, "INVALID_ARGUMENTS", "--force 需要配合 --with-apikey 使用。");
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(timeout);
+        var authenticated = false;
+        try
+        {
+            using var http = new HttpClient(createHandler()) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1024 * 1024 };
+            var login = new DoubaoLogin(http, openBrowser ?? ((_, _) => Task.FromResult(false)), showPrompt ?? (_ => { }), clock);
+            var token = await login.AuthenticateAsync(options.Contains("--device"), deadline.Token);
+            if (token is null) return Fail(output, 1, "LOGIN_FAILED", "Casdoor 登录未完成或未获授权。");
+            authenticated = true;
+            if (!withKey) return LoginSuccess(output, null);
+
+            if (!string.IsNullOrEmpty(readEnvironment(QoderConnection.ApiKeyEnv)?.Trim()))
+                return Fail(output, 2, "ENV_KEY_OVERRIDE", "已设置 QODER_API_KEY；请在专用连接器环境中移除覆盖后再获取资源。");
+
+            if (!AllowsLocalKey(readEnvironment) || getStore?.Invoke() is not { } store || OperatingSystem.IsWindows())
+                return Fail(output, 2, "RESOURCE_STORAGE_DISABLED", "只有管理员确认运行账户隔离后，才可启用本地凭据存储。");
+
+            // A previously stored key may belong to a different Casdoor account. Ask Resource for
+            // the current subject on every explicit resource login; plain login skips Resource.
+
+            var (credentials, error) = await login.FetchCredentialsAsync(token, deadline.Token);
+            if (credentials is null)
+                return Fail(output, 2, error!, error switch
+                {
+                    "RESOURCE_FORBIDDEN" => "资源服务未授权；请管理员核对当前账号的 Qoder 凭据绑定。",
+                    "RESOURCE_ORG_ID_INVALID" => "资源服务未返回有效的 Qoder 组织 ID；请管理员更新绑定后重新登录。",
+                    _ => "登录成功，但未能获取 Qoder 凭据。",
+                });
+            store.Save(credentials);
+            return LoginSuccess(output, DoubaoKeyStore.Summarize(credentials.Key, "local"));
+        }
+        catch (OperationCanceledException)
+        {
+            return Fail(output, authenticated ? 2 : 1, authenticated ? "RESOURCE_TIMEOUT" : "LOGIN_TIMEOUT",
+                authenticated ? "登录成功，但资源获取已取消或超时。" : "登录已取消或超时。");
+        }
+        catch (Exception)
+        {
+            return Fail(output, authenticated ? 2 : 1, authenticated ? "RESOURCE_FAILED" : "LOGIN_FAILED",
+                authenticated ? "登录成功，但未能获取或保存 Qoder 凭据。" : "无法完成 Casdoor 登录。");
+        }
+    }
+
+    private static QoderCredentials? ResolveCredentials(string? envKey, Func<string, string?> readEnvironment,
+        Func<DoubaoKeyStore?>? getStore) => !string.IsNullOrEmpty(envKey)
+        ? QoderCredentials.Create(envKey, readEnvironment(QoderConnection.OrgIdEnv)?.Trim())
+        : getStore is not null && AllowsLocalKey(readEnvironment) ? getStore()?.Read() : null;
+
+    private static async Task<bool> ProbeKeyAsync(QoderCredentials credentials, Func<HttpMessageHandler> createHandler, CancellationToken ct)
+    {
+        using var client = QoderConnection.Create(new Uri(QoderAdminClient.DefaultBaseUrl), credentials.Key, createHandler());
+        try
+        {
+            await client.Members.GetMemberStatisticsAsync(credentials.OrgId, cancellationToken: ct);
+            return true;
+        }
+        catch (ApiException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+        {
+            return false;
+        }
+    }
+
+    private static int LoginSuccess(CliOutput output, CredentialSummary? summary)
+    {
+        output.Write(new LoginResult(true, summary), DoubaoJsonContext.Default.LoginResult);
+        return ExitCodes.Success;
+    }
+
+    internal static bool AllowsLocalKey(Func<string, string?> readEnvironment) => readEnvironment("QODER_DOUBAO_ISOLATED_RUNTIME") == "1";
+    internal static bool ValidKey(string? key) => key is not null && BearerToken().IsMatch(key);
+    internal static bool ValidOrgId(string? orgId) => orgId is not null && Identifier().IsMatch(orgId);
 
     private static Func<QoderAdminClient, string, CliOutput, CancellationToken, Task> Parse(string[] args)
     {

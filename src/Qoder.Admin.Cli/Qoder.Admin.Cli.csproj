@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\AdminCli.Cli.Shared\AdminCli.Cli.Shared.props" Condition="'$(DoubaoConnector)' != 'true'" />
+  <Import Project="..\AdminCli.Cli.Shared\AdminCli.Cli.Shared.props" Condition="'$(DoubaoConnector)' != 'true' Or '$(DoubaoFullCommands)' == 'true'" />
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -16,14 +16,23 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(DoubaoConnector)' == 'true'">
-    <!-- This binary has a separate entry point, not an adapter that forwards argv to the full CLI. -->
+  <PropertyGroup Condition="'$(DoubaoConnector)' == 'true' And '$(DoubaoFullCommands)' == 'true'">
+    <DefineConstants>$(DefineConstants);DOUBAO_FULL_COMMANDS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(DoubaoConnector)' == 'true' And '$(DoubaoFullCommands)' != 'true'">
+    <!-- Plugin preview remains restricted; opt-in local builds reuse the full CLI entry point. -->
     <Compile Remove="Program.cs;Commands/**/*.cs;LocalCommands.cs;Manifest/**/*.cs;Options.cs;QoderContext.cs;QoderExceptionMapper.cs;QoderGlobalOptions.cs" />
     <InternalsVisibleTo Include="Qoder.Doubao.Tests" />
   </ItemGroup>
-
   <ItemGroup Condition="'$(DoubaoConnector)' != 'true'">
     <Compile Remove="Doubao/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DoubaoFullCommands)' == 'true'">
+    <Compile Remove="Doubao/Program.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DoubaoConnector)' != 'true' Or '$(DoubaoFullCommands)' == 'true'">
     <PackageReference Include="ConsoleAppFramework">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

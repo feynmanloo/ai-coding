@@ -74,6 +74,10 @@ test('builds a deterministic local ZIP with the required root and no binary', t 
   assert.deepEqual(config.connectors[cli], {
     install: { default: [`npm install -g --ignore-scripts https://artifacts.example.invalid/${npmName}`] },
     versionCheck: { default: [`${cli} --version`] },
+    statusMatchRegex: '"logged_in"\\s*:\\s*true',
+    auth: { default: [`${cli} login --with-apikey`] },
+    status: { default: [`${cli} status`] },
+    unAuth: { default: [`${cli} logout`] },
     help: { default: [`${cli} --help`] },
   });
   for (const [path, data] of files) {

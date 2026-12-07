@@ -1,5 +1,8 @@
 using AdminCli.Core.Errors;
 using AdminCli.Cli;
+#if DOUBAO_FULL_COMMANDS
+using Qoder.Admin.Cli.Doubao;
+#endif
 
 namespace Qoder.Admin.Cli;
 
@@ -30,8 +33,18 @@ internal sealed class QoderContext(Func<QoderGlobalOptions> getOptions) : IDispo
     /// <summary>Client without credentials, for public endpoints.</summary>
     public QoderAdminClient AnonymousClient => _anonymousClient ??= CreateClient(authenticate: false);
 
-    /// <summary>Organization id from --org-id or QODER_ORG_ID.</summary>
-    public string OrgId => FirstNonEmpty(Options.OrgId, Environment.GetEnvironmentVariable(OrgIdEnv))
+#if DOUBAO_FULL_COMMANDS
+    private readonly Lazy<QoderCredentials?> delivered = new(() =>
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ApiKeyEnv)) &&
+        DoubaoApp.AllowsLocalKey(Environment.GetEnvironmentVariable) ? DoubaoKeyStore.ForCurrentUser()?.Read() : null);
+#endif
+
+    /// <summary>Organization id from delivered credentials or manual configuration.</summary>
+    public string OrgId =>
+#if DOUBAO_FULL_COMMANDS
+        delivered.Value?.OrgId ??
+#endif
+        FirstNonEmpty(Options.OrgId, Environment.GetEnvironmentVariable(OrgIdEnv))
         ?? throw new UsageException($"缺少组织 ID：请传入 --org-id 或设置环境变量 {OrgIdEnv}。");
 
     private QoderAdminClient CreateClient(bool authenticate)
@@ -47,6 +60,18 @@ internal sealed class QoderContext(Func<QoderGlobalOptions> getOptions) : IDispo
         string? apiKey = null;
         if (authenticate)
         {
+#if DOUBAO_FULL_COMMANDS
+            if (delivered.Value is { } credentials)
+            {
+                // Casdoor delivered this pair for Qoder itself, not for arbitrary API hosts or organizations.
+                if (baseUri != new Uri(QoderAdminClient.DefaultBaseUrl) ||
+                    (FirstNonEmpty(Options.OrgId) is { } requestedOrg && requestedOrg != credentials.OrgId))
+                {
+                    throw new UsageException("登录投递的凭据仅可用于绑定的 Qoder 组织和官方 API 地址。");
+                }
+                return QoderConnection.Create(baseUri, credentials.Key, DoubaoApp.CreateHandler());
+            }
+#endif
             apiKey = Environment.GetEnvironmentVariable(ApiKeyEnv);
             if (string.IsNullOrWhiteSpace(apiKey))
             {

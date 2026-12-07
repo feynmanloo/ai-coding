@@ -7,6 +7,16 @@
       "versionCheck": {
         "default": ["qoder-admin-doubao --version"]
       },
+      "statusMatchRegex": "\"logged_in\"\\s*:\\s*true",
+      "auth": {
+        "default": ["qoder-admin-doubao login --with-apikey"]
+      },
+      "status": {
+        "default": ["qoder-admin-doubao status"]
+      },
+      "unAuth": {
+        "default": ["qoder-admin-doubao logout"]
+      },
       "help": {
         "default": ["qoder-admin-doubao --help"]
       }

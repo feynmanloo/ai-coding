@@ -120,7 +120,17 @@ qoder-admin-cli cli-schema
 
 ## 豆包 Plugin（内测）
 
-`doubao-qoder-admin-plugin` 使用独立的只读入口 `qoder-admin-doubao`。Plugin ZIP 仅包含 `plugin.json`、CLI 安装配置、Skill 和图标；Native AOT 二进制单独交付为 npm tarball，不随 ZIP 上传。
+`doubao-qoder-admin-plugin` 使用受限的 `qoder-admin-doubao`，只开放现有席位查询与登录命令。Plugin ZIP 仅包含 `plugin.json`、CLI 安装配置、Skill 和图标；Native AOT 二进制单独交付为 npm tarball，不随 ZIP 上传。
+
+本地全功能版可用下列命令构建。它直接复用 `qoder-admin-cli` 的业务命令、选项、输出和退出码，并额外提供 `login`、`status`、`logout`。用 `cli-schema` 查看完整清单。写操作默认拦截，只有显式传 `--allow-write` 才会发起请求，且仍受 Qoder Key 权限约束。通过 Casdoor 投递的凭据只用于绑定组织和 Qoder 官方地址；手工环境变量模式保留主 CLI 的组织和 URL 参数。全功能制品不要放入豆包 Plugin 打包目录。
+
+```bash
+dotnet publish src/Qoder.Admin.Cli -c Release -r osx-arm64 \
+  -p:DoubaoConnector=true -p:DoubaoFullCommands=true \
+  --artifacts-path artifacts/doubao-full-aot-build -o artifacts/doubao-full-osx-arm64
+```
+
+下文的 Plugin 打包流程仍使用默认的受限构建，不添加 `DoubaoFullCommands`。
 
 在 macOS arm64 上本地构建并验证打包（需 .NET 10、Node.js 22.13+ 和 npm）：
 
@@ -143,7 +153,9 @@ unzip -t artifacts/doubao-plugin/doubao-qoder-admin-plugin-0.1.0-test.zip
 
 在豆包 `dbx` `1.0.0-rc.31` 上，用 `dbx preview --plugin` 做单次测试版同步。已有工程就沿用；企业试点可用 `dbx init doubao-qoder-test --source enterprise --type plugin` 初始化普通插件工程。将不带 `-test` 的 ZIP 内容放入工程根目录（保留 `dbx init` 生成的 `project.json`），从该目录执行 `dbx preview --plugin`，不执行 `upload` 或 `audit`。在同一企业身份的豆包客户端先确认插件实际执行 `qoder-admin-doubao --version`，把插件同步、npm 安装和业务鉴权分别验收。
 
-此版没有浏览器登录；只有确认连接器进程可独享环境变量且通用 Agent Shell 无法读取 Key 时，才用隔离测试组织和短期最小权限 Key 联调。不要把 Key 填进 ZIP、命令行或对话。打包校验通过不等于豆包验收通过。
+从当前源码构建的联调版（不同于已发布的 0.1.0）支持 `qoder-admin-doubao login`，以默认浏览器和 loopback PKCE 登录；无本机浏览器时使用设备短轮询，也可用 `login --device` 显式验证。纯认证只返回 `authenticated`，不获取或保存资源。`login --with-apikey` 每次都用本次账号向 ManagedAgent 获取 `qoder/primary`；`--force` 也走同一路径。登录退出码：0 成功、1 认证失败/超时、2 参数不合法或资源获取失败。成功只返回凭据摘要，不在 stdout 返回 Key 或令牌。
+
+管理员录入 `qoder/primary` 时需同时填写官方 Key 和 Qoder 组织 ID（`org_id`，不是 Casdoor 组织）。凭据投递暂限于 macOS/Linux，并要求连接器使用独立运行账户，且通用 Agent Shell 无法读取该账户的文件或环境；确认后才设置 `QODER_DOUBAO_ISOLATED_RUNTIME=1`。CLI 原子保存 Key 和组织 ID 到同一个文件 `~/.qoder-admin-doubao/key`（0600），不会用 `QODER_ORG_ID` 补齐或覆盖投递的组织 ID。早期只保存 Key 的联调版需在管理员补齐绑定后重新登录。手工环境变量模式仍需成对设置 `QODER_API_KEY` 和 `QODER_ORG_ID`；凭据投递前请移除 `QODER_API_KEY` 覆盖。`status` 只在凭据能通过 Qoder 只读探活时输出 `{"logged_in":true}`；`logout` 只删除该本地副本，不登出 Casdoor 浏览器或吊销服务端绑定。Windows 暂仅验证纯认证，资源持久化不启用。不要把 Key 填进 ZIP、命令行或对话。打包校验通过不等于豆包验收通过。
 
 ---
 

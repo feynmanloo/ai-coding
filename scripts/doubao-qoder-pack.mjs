@@ -77,6 +77,10 @@ function renderZip(version, { 'tarball-url': tarballUrl, 'privacy-policy-url': p
   const expected = {
     install: { default: ['npm install -g --ignore-scripts __QODER_TARBALL_URL__'] },
     versionCheck: { default: [`${command} --version`] },
+    statusMatchRegex: '"logged_in"\\s*:\\s*true',
+    auth: { default: [`${command} login --with-apikey`] },
+    status: { default: [`${command} status`] },
+    unAuth: { default: [`${command} logout`] },
     help: { default: [`${command} --help`] },
   };
   assert(Object.keys(connectors[command]).length === Object.keys(expected).length &&

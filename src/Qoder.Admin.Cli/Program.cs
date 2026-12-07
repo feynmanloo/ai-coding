@@ -2,6 +2,9 @@ using AdminCli.Cli;
 using AdminCli.Core.Output;
 using Qoder.Admin.Cli;
 using Qoder.Admin.Cli.Commands;
+#if DOUBAO_FULL_COMMANDS
+using Qoder.Admin.Cli.Doubao;
+#endif
 
 var app = ConsoleApp.Create();
 
@@ -36,6 +39,11 @@ app.Add<ServiceAccountsCommands>("service-accounts");
 app.Add<AiCodeCommands>("ai-code");
 app.Add<MarketCommands>("market");
 app.Add<MetaCommands>("meta");
+#if DOUBAO_FULL_COMMANDS
+app.Add("login", FullDoubaoAuth.LoginAsync);
+app.Add("status", FullDoubaoAuth.StatusAsync);
+app.Add("logout", FullDoubaoAuth.LogoutAsync);
+#endif
 app.AddShared(CliOutput.Console);
 
 await app.RunAsync(args);

@@ -10,7 +10,7 @@ on:
         description: 'Version to build (SemVer without build metadata)'
         type: string
         required: true
-        default: '0.1.0'
+        default: '0.1.4'
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
       run:
         shell: bash
     env:
-      VERSION: ${{ inputs.version || '0.1.0' }}
+      VERSION: ${{ inputs.version || '0.1.4' }}
       RID: ${{ matrix.rid }}
       BINARY: ${{ matrix.binary }}
     steps:
@@ -60,7 +60,7 @@ jobs:
         run: |
           node scripts/doubao-qoder-pack.mjs npm --version "$VERSION" \
             --binaries artifacts/doubao-rids --smoke-rid "$RID" --out artifacts/smoke
-          unset QODER_API_KEY QODER_ORG_ID QODER_BASE_URL
+          unset QODER_API_KEY QODER_ORG_ID QODER_BASE_URL QODER_DOUBAO_ISOLATED_RUNTIME
           prefix="$PWD/artifacts/doubao-prefix"
           npm install -g --offline --ignore-scripts --no-audit --no-fund --prefix "$prefix" \
             "$PWD/artifacts/smoke/qoder-admin-doubao-$VERSION-smoke-$RID.tgz"
@@ -72,6 +72,8 @@ jobs:
           actual=$("$cli" --version | tr -d '\r')
           [[ "$actual" == "$VERSION" ]]
           "$cli" --help | grep -F 'config check'
+          "$cli" login --help | grep -F -- '--with-apikey'
+          [[ $("$cli" status | tr -d '\r') == '{"logged_in":false}' ]]
           exit_code=0
           "$cli" config check > artifacts/smoke/stdout 2> artifacts/smoke/stderr || exit_code=$?
           [[ "$exit_code" == 2 && ! -s artifacts/smoke/stdout ]]
@@ -86,7 +88,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.1.0' }}
+      VERSION: ${{ inputs.version || '0.1.4' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

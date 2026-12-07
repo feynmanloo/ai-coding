@@ -4,9 +4,12 @@ namespace AdminCli.Cli;
 
 internal static partial class CommandManifest
 {
-    /// <summary>Hand-written commands with no spec operation (none yet).</summary>
+#if DOUBAO_FULL_COMMANDS
+    public static readonly FrozenSet<string> LocalCommands = new[] { "login", "status", "logout" }.ToFrozenSet(StringComparer.Ordinal);
+    // These commands may change local auth state, but never mutate Qoder data.
+    public static readonly FrozenSet<string> LocalReadCommands = LocalCommands;
+#else
     public static readonly FrozenSet<string> LocalCommands = FrozenSet<string>.Empty;
-
-    /// <summary>Local commands that are read-only.</summary>
     public static readonly FrozenSet<string> LocalReadCommands = FrozenSet<string>.Empty;
+#endif
 }
