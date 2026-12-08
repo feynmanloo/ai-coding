@@ -5,7 +5,7 @@
 #   sh ./install.sh qoder --version v0.1.0 --skill-dir ~/.claude/skills
 #
 # Options:
-#   <product>          qoder (trae / workbuddy once released)
+#   <product>          qoder, trae or workbuddy
 #   --version <tag>    release tag, default: latest
 #   --dir <path>       install directory, default: $INSTALL_DIR or ~/.local/bin
 #   --skill-dir <path> also install the SKILL into <path>/<product>-admin-cli/ (e.g. ~/.claude/skills)
